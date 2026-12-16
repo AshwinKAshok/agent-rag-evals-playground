@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent · RAG · Evals Playground</title>
+<meta name="description" content="Learn how LLM agents, RAG, memory, grounding and evals fit together, visually.">
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#9da7b3;
+          --blue:#58a6ff; --orange:#f0883e; --purple:#bc8cff; --teal:#39c5cf; --green:#3fb950; --yellow:#e3b341; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 6px; }
+  h2 { font-size:1.15rem; margin:40px 0 12px; }
+  .lead { color:var(--muted); margin:0 0 24px; }
+  a { color:var(--blue); }
+  video { display:block; width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--border); border-radius:10px; }
+  .chapters { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+  .chapters button { font:inherit; font-size:.9rem; color:var(--fg); background:var(--panel); border:1px solid var(--border);
+                     border-radius:999px; padding:5px 12px; cursor:pointer; }
+  .chapters button:hover, .chapters button:focus-visible { border-color:var(--blue); outline:none; }
+  .chapters button.on { border-color:var(--blue); background:#0b2540; }
+  .chapters small { color:var(--muted); margin-left:6px; }
+  .note { color:var(--muted); font-size:.9rem; margin:10px 0 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+  .card { display:block; padding:14px 16px; background:var(--panel); border:1px solid var(--border); border-left:4px solid var(--c,var(--blue));
+          border-radius:10px; color:var(--fg); text-decoration:none; }
+  .card:hover, .card:focus-visible { border-color:var(--c,var(--blue)); outline:none; }
+  .card b { display:block; margin-bottom:2px; }
+  .card span { color:var(--muted); font-size:.9rem; }
+  pre { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; overflow:auto; font-size:.9rem; }
+  footer { margin-top:44px; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agent · RAG · Evals Playground</h1>
+  <p class="lead">Learn how LLM agents, retrieval (RAG), memory, grounding and evaluation fit together, visually. Start with the four-minute video, then pick a guide.</p>
+
+  <video id="v" controls preload="metadata" poster="docs/images/video-poster.png">
+    <source src="video/agent-rag-evals-overview.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="video/agent-rag-evals-overview.mp4">Download the mp4</a>.
+  </video>
+  <ul class="chapters" id="chapters">
+    <li><button data-t="0">Title</button></li>
+    <li><button data-t="11">1 Why this project <small>0:11</small></button></li>
+    <li><button data-t="36">2 LangChain vs LangGraph <small>0:36</small></button></li>
+    <li><button data-t="65">3 Preparing the document <small>1:05</small></button></li>
+    <li><button data-t="89">4 Asking a question <small>1:29</small></button></li>
+    <li><button data-t="141">5 Memory <small>2:21</small></button></li>
+    <li><button data-t="163">6 Is it grounded? <small>2:43</small></button></li>
+    <li><button data-t="191">7 Evals <small>3:11</small></button></li>
+    <li><button data-t="233">8 Recap <small>3:53</small></button></li>
+  </ul>
+  <p class="note">No sound: the words are captions in the picture. Also available as a <a href="video/agent-rag-evals-overview.mp4" download>download</a> with <a href="video/agent-rag-evals-overview.srt">captions (.srt)</a>.</p>
+
+  <h2>Interactive explainers</h2>
+  <div class="grid">
+    <a class="card" style="--c:var(--purple)" href="explainers/langchain-langgraph-guide.html"><b>LangChain and LangGraph</b><span>What each one is and when to use which</span></a>
+    <a class="card" style="--c:var(--orange)" href="explainers/doc-qa-agent-report.html"><b>The document-QA agent</b><span>Load, split, embed, store, search, answer</span></a>
+    <a class="card" style="--c:var(--green)" href="explainers/agent-evals-study-guide.html"><b>Agent evals study guide</b><span>Measure, diagnose and improve an agent</span></a>
+    <a class="card" style="--c:var(--yellow)" href="explainers/agent-evals-study-guide-interactive.html"><b>Evals guide, interactive</b><span>The same guide plus 64 interview questions</span></a>
+  </div>
+
+  <h2>Short illustrated pages</h2>
+  <div class="grid">
+    <a class="card" style="--c:var(--blue)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground#readme"><b>README</b><span>The whole map, with diagrams</span></a>
+    <a class="card" style="--c:var(--blue)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/getting-started.md"><b>Getting started</b><span>Four ways in, and troubleshooting</span></a>
+    <a class="card" style="--c:var(--purple)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/langchain-vs-langgraph.md"><b>LangChain vs LangGraph</b><span>Choosing the tool</span></a>
+    <a class="card" style="--c:var(--orange)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/rag-agent.md"><b>The RAG agent</b><span>How the agent works, step by step</span></a>
+    <a class="card" style="--c:var(--teal)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/memory-and-persistence.md"><b>Memory</b><span>Checkpointers and thread ids</span></a>
+    <a class="card" style="--c:var(--green)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/grounding.md"><b>Grounding</b><span>Correct is not the same as grounded</span></a>
+    <a class="card" style="--c:var(--yellow)" href="https://github.com/AshwinKAshok/agent-rag-evals-playground/blob/main/docs/agent-evals.md"><b>Agent evals</b><span>The eval design, and what is built</span></a>
+  </div>
+
+  <h2>Run the labs (no API key)</h2>
+  <pre>git clone https://github.com/AshwinKAshok/agent-rag-evals-playground.git
+cd agent-rag-evals-playground
+pip install -r doc_qa_agent/labs/requirements.txt
+python doc_qa_agent/labs/grounding_check.py</pre>
+
+  <footer>Source and full instructions: <a href="https://github.com/AshwinKAshok/agent-rag-evals-playground">github.com/AshwinKAshok/agent-rag-evals-playground</a>.</footer>
+</main>
+<script>
+  const video = document.getElementById('v');
+  const buttons = [...document.querySelectorAll('#chapters button')];
+  buttons.forEach(b => b.addEventListener('click', () => {
+    video.currentTime = Number(b.dataset.t);
+    video.play().catch(() => {});
+    video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  video.addEventListener('timeupdate', () => {
+    let current = 0;
+    buttons.forEach((b, i) => { if (video.currentTime >= Number(b.dataset.t)) current = i; });
+    buttons.forEach((b, i) => b.classList.toggle('on', i === current && video.currentTime > 0));
+  });
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ or install needed. They are the visual companions to the short pages in [`docs/`
 
 ## How to open them
 
-GitHub shows `.html` files as source code, so **open them from a local copy**:
+GitHub cannot render `.html` files (it only shows the source), so **open them from a local copy**:
 
 ```powershell
 git clone https://github.com/AshwinKAshok/agent-rag-evals-playground.git
@@ -23,8 +23,8 @@ Start-Process explainers\langchain-langgraph-guide.html     # Windows
 # xdg-open explainers/langchain-langgraph-guide.html       # Linux
 ```
 
-Or just double-click a file in your file manager. Any modern browser works. (If you later enable GitHub Pages for this repo, the
-same files can be read online.)
+Or just double-click a file in your file manager. Any modern browser works. To read them online instead, turn on GitHub Pages
+(see [Publish it as a website](../README.md#optional-publish-it-as-a-website)).
 
 ## A peek inside
 

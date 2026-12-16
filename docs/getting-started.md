@@ -15,21 +15,23 @@ flowchart TD
 
 | Path | You need | You get |
 | --- | --- | --- |
-| 1. Watch | A browser | The whole story in 4 minutes: why, LangChain vs LangGraph, RAG, memory, grounding, evals |
+| 1. Watch | A video player | The whole story in 4 minutes: why, LangChain vs LangGraph, RAG, memory, grounding, evals |
 | 2. Read | A browser | Three illustrated study guides with diagrams, step-through animations and 64 interview questions |
 | 3. Labs | Python 3.10+ | Scripts that show state, pauses, memory and grounding checks in your own terminal |
 | 4. Agent | Python 3.10+ and an Azure OpenAI (Microsoft Foundry) resource | A real document Q&A agent you can talk to |
 
 ## Path 1: watch the video
 
-Open [`video/agent-rag-evals-overview.mp4`](../video/agent-rag-evals-overview.mp4) (about 4 minutes, silent, with captions;
-the same text is in [`video/agent-rag-evals-overview.srt`](../video/agent-rag-evals-overview.srt)).
-To rebuild it, see [`video/README.md`](../video/README.md).
+[Download `agent-rag-evals-overview.mp4`](../video/agent-rag-evals-overview.mp4?raw=true) (about 4 minutes, 7 MB, silent, with
+captions) and open it in any video player. GitHub cannot play a file this large in the page. For a 19-second taste first, see the
+preview at the top of the [README](../README.md). The captions are also in
+[`video/agent-rag-evals-overview.srt`](../video/agent-rag-evals-overview.srt), and [`video/README.md`](../video/README.md) lists the
+chapters and explains how to rebuild the video.
 
 ## Path 2: read the explainers
 
 The explainers are standalone HTML files. Download or clone the repo, then open them in a browser
-(GitHub shows HTML files as source code, so they need to be opened locally):
+(GitHub cannot render HTML files, so they need to be opened locally):
 
 ```powershell
 git clone https://github.com/AshwinKAshok/agent-rag-evals-playground.git

@@ -1,11 +1,15 @@
 # The overview video
 
-[![Watch the overview](../docs/images/video-preview.gif)](agent-rag-evals-overview.mp4)
+![A 19-second preview](../docs/images/video-preview.gif)
 
-**[▶ agent-rag-evals-overview.mp4](agent-rag-evals-overview.mp4)** · [captions (.srt)](agent-rag-evals-overview.srt)
+**[⬇ Download agent-rag-evals-overview.mp4](agent-rag-evals-overview.mp4?raw=true)** (6.9 MB) · [captions (.srt)](agent-rag-evals-overview.srt)
 
 A silent, captioned walk through everything in this repo, in the order you would learn it. You can follow it with no sound,
-no setup and no prior knowledge of LangChain. Click the file on GitHub to play it in the browser, and pause whenever you want to read longer.
+no setup and no prior knowledge of LangChain. Pause whenever you want to read longer.
+
+> **Playing it.** GitHub cannot preview a video this large (it only offers the download), so save the file and open it in any
+> player, or clone the repo and double-click it. To watch it **inside a web page**, turn on GitHub Pages for the repo
+> (see [Publish it as a website](../README.md#optional-publish-it-as-a-website)): the landing page then plays the video with clickable chapters.
 
 | | |
 | --- | --- |

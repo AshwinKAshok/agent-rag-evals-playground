@@ -3,10 +3,11 @@
 **Learn how LLM agents, retrieval (RAG), memory, grounding and evaluation fit together, visually.**
 Diagrams you can read in two minutes, a 4-minute video, labs that run with no API key, and one real document-QA agent.
 
-[![Watch the 4-minute overview](docs/images/video-preview.gif)](video/agent-rag-evals-overview.mp4)
+![A 19-second preview of the overview video](docs/images/video-preview.gif)
 
-<sub>▶ Click the preview to watch the overview (about 4 min, no audio, captions burned in; a matching
-[`.srt`](video/agent-rag-evals-overview.srt) is included). Read the [video guide](video/README.md) for the chapter list.</sub>
+<sub>▲ A 19-second preview (it loops). The full video is about 4 minutes, with no audio and the captions burned in:
+**[download the mp4, 7 MB](video/agent-rag-evals-overview.mp4?raw=true)** and open it in any video player. GitHub cannot play a file
+this large inside the page. Also: [captions (`.srt`)](video/agent-rag-evals-overview.srt) · [chapter guide](video/README.md).</sub>
 
 ---
 
@@ -37,7 +38,7 @@ flowchart LR
 
 | You want to… | Do this | Time | Needs |
 | --- | --- | --- | --- |
-| **See the whole idea fast** | Watch the [overview video](video/agent-rag-evals-overview.mp4) | 4 min | Nothing |
+| **See the whole idea fast** | [Download the overview video](video/agent-rag-evals-overview.mp4?raw=true) and play it, or read its [chapter guide](video/README.md) | 4 min | A video player |
 | **Read it with diagrams** | Start at [Getting started](docs/getting-started.md), then the pages in the table below | 30 min | Nothing |
 | **See it run, without a key** | Run the [offline labs](doc_qa_agent/labs/README.md) | 10 min | Python 3.10+ |
 | **Chat with a real document** | Run the [RAG agent](docs/rag-agent.md) on the sample handbook or your own PDF | 20 min | An Azure OpenAI deployment |
@@ -245,6 +246,7 @@ vector index is rebuilt on every start.
 ```text
 agent-rag-evals-playground/
 ├── README.md                      you are here
+├── index.html                     landing page for GitHub Pages (plays the video, links the explainers)
 ├── docs/
 │   ├── getting-started.md         setup, the four ways in, troubleshooting
 │   ├── langchain-vs-langgraph.md  choosing the tool
@@ -252,7 +254,7 @@ agent-rag-evals-playground/
 │   ├── memory-and-persistence.md  checkpointers and thread ids
 │   ├── grounding.md               grounded vs correct, claim checks
 │   ├── agent-evals.md             the eval design
-│   └── images/                    screenshots, video preview and storyboard
+│   └── images/                    screenshots, video preview, storyboard and poster
 ├── doc_qa_agent/
 │   ├── app.py                     the RAG agent (Azure OpenAI)
 │   ├── sample_doc.txt             a made-up employee handbook
@@ -283,6 +285,18 @@ agent-rag-evals-playground/
 | An average hides regressions. Report by category | [Agent evals](docs/agent-evals.md) |
 | Fake models test plumbing, not quality | [Labs README](doc_qa_agent/labs/README.md) |
 | Diagnose from the trace first. Change one thing at a time | [Agent evals](docs/agent-evals.md#when-a-case-fails-diagnose-before-you-edit) |
+
+## Optional: publish it as a website
+
+GitHub shows Markdown, diagrams and images in the page, but it cannot play the 7 MB video or render the HTML explainers. If you
+own a copy of this repo, GitHub Pages fixes both by serving the files as an ordinary website:
+
+1. On GitHub, open **Settings → Pages**.
+2. Under **Build and deployment**, choose **Deploy from a branch**, pick branch **main** and folder **/ (root)**, then **Save**.
+3. After a minute the site is live at `https://<your-user>.github.io/<repo>/`.
+
+[`index.html`](index.html) is its landing page. It plays the video with clickable chapters and opens each explainer as a web page.
+The empty `.nojekyll` file tells Pages to serve the files exactly as they are. You can also double-click `index.html` in a clone.
 
 ## Credits and further reading
 
