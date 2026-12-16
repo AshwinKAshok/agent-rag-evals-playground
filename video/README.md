@@ -7,9 +7,9 @@
 A silent, captioned walk through everything in this repo, in the order you would learn it. You can follow it with no sound,
 no setup and no prior knowledge of LangChain. Pause whenever you want to read longer.
 
-> **Playing it.** GitHub cannot preview a video this large (it only offers the download), so save the file and open it in any
-> player, or clone the repo and double-click it. To watch it **inside a web page**, turn on GitHub Pages for the repo
-> (see [Publish it as a website](../README.md#optional-publish-it-as-a-website)): the landing page then plays the video with clickable chapters.
+> **Playing it.** [Watch it in your browser](https://ashwinkashok.github.io/agent-rag-evals-playground/) on the project website,
+> with clickable chapters. GitHub's own file view can't play a video this large (it only offers the download), so the other
+> option is to download the file above and open it in any video player.
 
 | | |
 | --- | --- |

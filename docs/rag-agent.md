@@ -5,8 +5,8 @@
 
 [`doc_qa_agent/app.py`](../doc_qa_agent/app.py) is a ~90-line command-line app that does exactly this for one `.pdf` or `.txt`
 file. It is deliberately small so you can read every line. The matching illustrated report is
-[`explainers/doc-qa-agent-report.html`](../explainers/doc-qa-agent-report.html) (open it locally; see the
-[explainers page](../explainers/README.md)).
+[`explainers/doc-qa-agent-report.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/doc-qa-agent-report.html)
+(opens on the project website; see the [explainers page](../explainers/README.md) for other ways to open it).
 
 ![The RAG agent's parts, from the illustrated report](images/explainer-rag-components.png)
 

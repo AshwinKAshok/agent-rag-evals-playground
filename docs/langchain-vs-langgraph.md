@@ -4,7 +4,7 @@
 > Start with `create_agent`. Move to LangGraph the first time you want to draw the flow, add a pause, or run steps in parallel.
 
 This page is the short version of the illustrated guide
-[`explainers/langchain-langgraph-guide.html`](../explainers/langchain-langgraph-guide.html). The labs
+[`explainers/langchain-langgraph-guide.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/langchain-langgraph-guide.html). The labs
 [`langgraph_basics.py`](../doc_qa_agent/labs/langgraph_basics.py) and
 [`langgraph_agents.py`](../doc_qa_agent/labs/langgraph_agents.py) let you run every idea below without an API key.
 

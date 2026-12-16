@@ -5,9 +5,10 @@ Diagrams you can read in two minutes, a 4-minute video, labs that run with no AP
 
 ![A 19-second preview of the overview video](docs/images/video-preview.gif)
 
-<sub>▲ A 19-second preview (it loops). The full video is about 4 minutes, with no audio and the captions burned in:
-**[download the mp4, 7 MB](video/agent-rag-evals-overview.mp4?raw=true)** and open it in any video player. GitHub cannot play a file
-this large inside the page. Also: [captions (`.srt`)](video/agent-rag-evals-overview.srt) · [chapter guide](video/README.md).</sub>
+<sub>▲ A 19-second preview (it loops). The full video is about 4 minutes, with no audio and the captions burned in.
+**[Watch it in your browser](https://ashwinkashok.github.io/agent-rag-evals-playground/)** on the project website, with clickable
+chapters, or [download the mp4 (7 MB)](video/agent-rag-evals-overview.mp4?raw=true). GitHub's file view can't play a file this large.
+Also: [captions (`.srt`)](video/agent-rag-evals-overview.srt) · [chapter guide](video/README.md).</sub>
 
 ---
 
@@ -38,7 +39,7 @@ flowchart LR
 
 | You want to… | Do this | Time | Needs |
 | --- | --- | --- | --- |
-| **See the whole idea fast** | [Download the overview video](video/agent-rag-evals-overview.mp4?raw=true) and play it, or read its [chapter guide](video/README.md) | 4 min | A video player |
+| **See the whole idea fast** | [Watch the overview video](https://ashwinkashok.github.io/agent-rag-evals-playground/) in your browser, or read its [chapter guide](video/README.md) | 4 min | A browser |
 | **Read it with diagrams** | Start at [Getting started](docs/getting-started.md), then the pages in the table below | 30 min | Nothing |
 | **See it run, without a key** | Run the [offline labs](doc_qa_agent/labs/README.md) | 10 min | Python 3.10+ |
 | **Chat with a real document** | Run the [RAG agent](docs/rag-agent.md) on the sample handbook or your own PDF | 20 min | An Azure OpenAI deployment |
@@ -82,11 +83,11 @@ flowchart TB
 
 | Topic | Read | Run | Explore |
 | --- | --- | --- | --- |
-| LangChain vs LangGraph | [docs/langchain-vs-langgraph.md](docs/langchain-vs-langgraph.md) | `labs/langgraph_basics.py`, `labs/langgraph_agents.py` | [LangChain and LangGraph guide](explainers/langchain-langgraph-guide.html) |
-| The RAG agent | [docs/rag-agent.md](docs/rag-agent.md) | `doc_qa_agent/app.py` (Azure key) | [Document-QA report](explainers/doc-qa-agent-report.html) |
+| LangChain vs LangGraph | [docs/langchain-vs-langgraph.md](docs/langchain-vs-langgraph.md) | `labs/langgraph_basics.py`, `labs/langgraph_agents.py` | [LangChain and LangGraph guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/langchain-langgraph-guide.html) |
+| The RAG agent | [docs/rag-agent.md](docs/rag-agent.md) | `doc_qa_agent/app.py` (Azure key) | [Document-QA report](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/doc-qa-agent-report.html) |
 | Memory and persistence | [docs/memory-and-persistence.md](docs/memory-and-persistence.md) | `labs/persist_demo.py` | in the two guides above |
-| Grounding | [docs/grounding.md](docs/grounding.md) | `labs/grounding_check.py` | [Evals study guide](explainers/agent-evals-study-guide.html) |
-| Agent evals | [docs/agent-evals.md](docs/agent-evals.md) | *(the runner is designed, not built)* | [Interactive evals guide](explainers/agent-evals-study-guide-interactive.html) |
+| Grounding | [docs/grounding.md](docs/grounding.md) | `labs/grounding_check.py` | [Evals study guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide.html) |
+| Agent evals | [docs/agent-evals.md](docs/agent-evals.md) | *(the runner is designed, not built)* | [Interactive evals guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide-interactive.html) |
 
 ## 1 · LangChain vs LangGraph
 
@@ -246,7 +247,8 @@ vector index is rebuilt on every start.
 ```text
 agent-rag-evals-playground/
 ├── README.md                      you are here
-├── index.html                     landing page for GitHub Pages (plays the video, links the explainers)
+├── LICENSE                        MIT
+├── index.html                     the project website's home page (plays the video, links the explainers)
 ├── docs/
 │   ├── getting-started.md         setup, the four ways in, troubleshooting
 │   ├── langchain-vs-langgraph.md  choosing the tool
@@ -286,20 +288,32 @@ agent-rag-evals-playground/
 | Fake models test plumbing, not quality | [Labs README](doc_qa_agent/labs/README.md) |
 | Diagnose from the trace first. Change one thing at a time | [Agent evals](docs/agent-evals.md#when-a-case-fails-diagnose-before-you-edit) |
 
-## Optional: publish it as a website
+## The project website
 
-GitHub shows Markdown, diagrams and images in the page, but it cannot play the 7 MB video or render the HTML explainers. If you
-own a copy of this repo, GitHub Pages fixes both by serving the files as an ordinary website:
+This repo is also published as a website with GitHub Pages: **https://ashwinkashok.github.io/agent-rag-evals-playground/**.
+GitHub's file view shows Markdown, diagrams and images, but it can't play the 7 MB video or render the HTML explainers. The
+website does both: its home page, [`index.html`](index.html), plays the video with clickable chapters and opens each explainer as
+a web page. You can also double-click `index.html` in a clone.
+
+To publish your own fork the same way:
 
 1. On GitHub, open **Settings → Pages**.
 2. Under **Build and deployment**, choose **Deploy from a branch**, pick branch **main** and folder **/ (root)**, then **Save**.
 3. After a minute the site is live at `https://<your-user>.github.io/<repo>/`.
 
-[`index.html`](index.html) is its landing page. It plays the video with clickable chapters and opens each explainer as a web page.
-The empty `.nojekyll` file tells Pages to serve the files exactly as they are. You can also double-click `index.html` in a clone.
+The empty `.nojekyll` file tells Pages to serve the files exactly as they are, without running the Jekyll site builder.
 
 ## Credits and further reading
 
 - The video is rendered with [Manim Community Edition](https://www.manim.community/). Diagrams are [Mermaid](https://mermaid.js.org/), which GitHub renders in place.
 - Official docs: [LangChain](https://docs.langchain.com/oss/python/langchain/overview), [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview), [LangSmith evaluation](https://docs.langchain.com/langsmith/evaluation-concepts), [OpenAI evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
 - The sample handbook is fictional.
+
+## License
+
+[MIT](LICENSE) © 2026 Ashwin Ashok. You may reuse the code, docs, diagrams and video, including in your own projects, as long as
+you keep the copyright notice.
+
+Bundled third-party code keeps its own license: each page in [`explainers/`](explainers/) embeds the runtime of
+[Archify](https://github.com/tt-a1i/archify), the tool that generated it, which stays under the Apache License 2.0. Its full
+notice is included inside each of those files.

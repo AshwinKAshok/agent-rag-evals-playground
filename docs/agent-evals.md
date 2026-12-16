@@ -3,7 +3,7 @@
 > **An eval turns "this answer looks good" into evidence.** Keep the agent simple. Add a separate runner that asks repeatable
 > questions, records what the agent *actually did*, and scores the record against clear rules.
 
-> **Status: designed, not built.** The study guide ([`explainers/agent-evals-study-guide.html`](../explainers/agent-evals-study-guide.html))
+> **Status: designed, not built.** The study guide ([`explainers/agent-evals-study-guide.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide.html))
 > specifies an eval harness for the RAG agent. **`evaluate.py` and `eval_cases.jsonl` do not exist yet.** Every score, budget,
 > command and file name on this page is a teaching example or a proposal, not a measurement of the real agent. The only live
 > evidence is a few questions asked of the real agent (see the transcript on the [RAG agent](rag-agent.md) page), which is far too
@@ -357,7 +357,7 @@ You have learned this page when you can:
 
 The study guide also contains **64 interview-style questions in 8 groups** (foundations, datasets and retrieval, judges and scoring,
 agent behaviour, release, production operations, design scenarios, senior follow-ups). Open
-[`explainers/agent-evals-study-guide-interactive.html`](../explainers/agent-evals-study-guide-interactive.html) to answer them
+[`explainers/agent-evals-study-guide-interactive.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide-interactive.html) to answer them
 one at a time and reveal the explanation afterwards.
 
 ## Sources behind the guide

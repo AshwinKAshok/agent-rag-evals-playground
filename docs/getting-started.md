@@ -15,23 +15,24 @@ flowchart TD
 
 | Path | You need | You get |
 | --- | --- | --- |
-| 1. Watch | A video player | The whole story in 4 minutes: why, LangChain vs LangGraph, RAG, memory, grounding, evals |
+| 1. Watch | A browser | The whole story in 4 minutes: why, LangChain vs LangGraph, RAG, memory, grounding, evals |
 | 2. Read | A browser | Three illustrated study guides with diagrams, step-through animations and 64 interview questions |
 | 3. Labs | Python 3.10+ | Scripts that show state, pauses, memory and grounding checks in your own terminal |
 | 4. Agent | Python 3.10+ and an Azure OpenAI (Microsoft Foundry) resource | A real document Q&A agent you can talk to |
 
 ## Path 1: watch the video
 
-[Download `agent-rag-evals-overview.mp4`](../video/agent-rag-evals-overview.mp4?raw=true) (about 4 minutes, 7 MB, silent, with
-captions) and open it in any video player. GitHub cannot play a file this large in the page. For a 19-second taste first, see the
-preview at the top of the [README](../README.md). The captions are also in
+[Watch it in your browser](https://ashwinkashok.github.io/agent-rag-evals-playground/) on the project website (about 4 minutes,
+silent, with captions). The chapter buttons under the player jump straight to a topic. To watch offline,
+[download the mp4](../video/agent-rag-evals-overview.mp4?raw=true) (7 MB) and open it in any video player. The captions are also in
 [`video/agent-rag-evals-overview.srt`](../video/agent-rag-evals-overview.srt), and [`video/README.md`](../video/README.md) lists the
 chapters and explains how to rebuild the video.
 
 ## Path 2: read the explainers
 
-The explainers are standalone HTML files. Download or clone the repo, then open them in a browser
-(GitHub cannot render HTML files, so they need to be opened locally):
+The explainers are standalone HTML pages. Read them online from the
+[project website](https://ashwinkashok.github.io/agent-rag-evals-playground/) (the links below open there), or clone the repo and
+open them from your copy. GitHub's file view can't render HTML, it only shows the source.
 
 ```powershell
 git clone https://github.com/AshwinKAshok/agent-rag-evals-playground.git
@@ -41,11 +42,11 @@ start explainers\langchain-langgraph-guide.html      # macOS: open ..., Linux: x
 
 Suggested order:
 
-1. [`langchain-langgraph-guide.html`](../explainers/langchain-langgraph-guide.html) tells you which framework to pick and why.
-2. [`doc-qa-agent-report.html`](../explainers/doc-qa-agent-report.html) walks through the document agent. It was written for the first
+1. [`langchain-langgraph-guide.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/langchain-langgraph-guide.html) tells you which framework to pick and why.
+2. [`doc-qa-agent-report.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/doc-qa-agent-report.html) walks through the document agent. It was written for the first
    (OpenAI) version of the agent. The code has since moved to Azure, see [the RAG agent page](rag-agent.md).
-3. [`agent-evals-study-guide.html`](../explainers/agent-evals-study-guide.html) explains how to measure an agent.
-   Use the [interactive edition](../explainers/agent-evals-study-guide-interactive.html) to practise the 64 interview questions.
+3. [`agent-evals-study-guide.html`](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide.html) explains how to measure an agent.
+   Use the [interactive edition](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide-interactive.html) to practise the 64 interview questions.
 
 ## Path 3: run the offline labs
 
