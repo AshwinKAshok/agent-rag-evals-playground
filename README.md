@@ -1,0 +1,291 @@
+# Agent · RAG · Evals Playground
+
+**Learn how LLM agents, retrieval (RAG), memory, grounding and evaluation fit together, visually.**
+Diagrams you can read in two minutes, a 4-minute video, labs that run with no API key, and one real document-QA agent.
+
+[![Watch the 4-minute overview](docs/images/video-preview.gif)](video/agent-rag-evals-overview.mp4)
+
+<sub>▶ Click the preview to watch the overview (about 4 min, no audio, captions burned in; a matching
+[`.srt`](video/agent-rag-evals-overview.srt) is included). Read the [video guide](video/README.md) for the chapter list.</sub>
+
+---
+
+## What is this?
+
+A learning playground built around one small question: **can an agent answer from *my* document, and how do I prove it?**
+
+It follows that question through five ideas, each with a short illustrated page, a runnable lab and an interactive explainer:
+
+```mermaid
+flowchart LR
+    S1["1 · LangChain vs LangGraph<br/>pick the right tool"]:::purple
+    S2["2 · A RAG agent<br/>answer from a document"]:::orange
+    S3["3 · Memory<br/>a checkpointer and a thread_id"]:::teal
+    S4["4 · Grounding<br/>is the answer backed by the text?"]:::green
+    S5["5 · Evals<br/>measure, diagnose, improve"]:::yellow
+    S1 --> S2 --> S3 --> S4 --> S5
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px
+```
+
+![The video, chapter by chapter](docs/images/video-storyboard.png)
+
+## Start here: pick your path
+
+| You want to… | Do this | Time | Needs |
+| --- | --- | --- | --- |
+| **See the whole idea fast** | Watch the [overview video](video/agent-rag-evals-overview.mp4) | 4 min | Nothing |
+| **Read it with diagrams** | Start at [Getting started](docs/getting-started.md), then the pages in the table below | 30 min | Nothing |
+| **See it run, without a key** | Run the [offline labs](doc_qa_agent/labs/README.md) | 10 min | Python 3.10+ |
+| **Chat with a real document** | Run the [RAG agent](docs/rag-agent.md) on the sample handbook or your own PDF | 20 min | An Azure OpenAI deployment |
+| **Go deep, interactively** | Open the [explainers](explainers/README.md), including 64 interview questions | 1 h+ | A browser |
+
+### Quick start (no API key needed)
+
+```powershell
+git clone https://github.com/AshwinKAshok/agent-rag-evals-playground.git
+cd agent-rag-evals-playground
+python -m venv .venv; .venv\Scripts\Activate.ps1       # macOS/Linux: python3 -m venv .venv && source .venv/bin/activate
+pip install -r doc_qa_agent/labs/requirements.txt
+python doc_qa_agent/labs/langgraph_basics.py            # prints sections A to G: state, Send, interrupt, middleware…
+```
+
+On Windows, set `$env:PYTHONUTF8 = "1"` first so the output prints cleanly. Every lab and its expected output is in
+[`doc_qa_agent/labs/README.md`](doc_qa_agent/labs/README.md).
+
+## The map of this repo
+
+```mermaid
+flowchart TB
+    subgraph LEARN["Learn visually"]
+        V["Overview video<br/>4 min, captions"]:::purple
+        X["4 HTML explainers<br/>3 guides, 1 interactive"]:::purple
+        D["6 short docs<br/>diagrams, tables, exercises"]:::purple
+    end
+    subgraph RUN["Run it"]
+        L["4 offline labs<br/>fake models, no API key"]:::green
+        A["The RAG agent<br/>doc_qa_agent/app.py<br/>needs an Azure key"]:::orange
+    end
+    subgraph NEXT["Designed, not built yet"]
+        E["Eval runner<br/>evaluate.py + eval_cases.jsonl"]:::yellow
+    end
+    LEARN --> RUN --> NEXT
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px,stroke-dasharray: 6 4
+```
+
+| Topic | Read | Run | Explore |
+| --- | --- | --- | --- |
+| LangChain vs LangGraph | [docs/langchain-vs-langgraph.md](docs/langchain-vs-langgraph.md) | `labs/langgraph_basics.py`, `labs/langgraph_agents.py` | [LangChain and LangGraph guide](explainers/langchain-langgraph-guide.html) |
+| The RAG agent | [docs/rag-agent.md](docs/rag-agent.md) | `doc_qa_agent/app.py` (Azure key) | [Document-QA report](explainers/doc-qa-agent-report.html) |
+| Memory and persistence | [docs/memory-and-persistence.md](docs/memory-and-persistence.md) | `labs/persist_demo.py` | in the two guides above |
+| Grounding | [docs/grounding.md](docs/grounding.md) | `labs/grounding_check.py` | [Evals study guide](explainers/agent-evals-study-guide.html) |
+| Agent evals | [docs/agent-evals.md](docs/agent-evals.md) | *(the runner is designed, not built)* | [Interactive evals guide](explainers/agent-evals-study-guide-interactive.html) |
+
+## 1 · LangChain vs LangGraph
+
+> **LangChain builds an agent fast. LangGraph lets you draw the exact workflow.** Start with `create_agent`. Move to LangGraph
+> the first time you want to draw the flow, add a pause, or run steps in parallel.
+
+```mermaid
+flowchart TB
+    DA["Deep Agents<br/>harness: planning, subagents, files"]:::purple
+    LC["LangChain<br/>framework: models, tools, create_agent, middleware"]:::blue
+    LG["LangGraph<br/>runtime: state, checkpoints, streaming, human pauses"]:::purple
+    MT["Models and tools<br/>OpenAI, Azure, Anthropic, your APIs"]:::orange
+    LS["LangSmith<br/>traces and evals"]:::green
+    DA -->|built on| LC
+    LC -->|built on| LG
+    LC -->|calls| MT
+    LS -.->|watches| LC
+    classDef blue fill:#0b2540,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+```
+
+Two shapes of workflow: in **LangChain** the *model* decides the next step inside one loop. In **LangGraph** *you* draw the
+edges, and every node reads and writes one shared state. The labs build both, including a support desk that pauses for a human.
+Details, the decision flow and common mistakes: [docs/langchain-vs-langgraph.md](docs/langchain-vs-langgraph.md).
+
+## 2 · The RAG agent
+
+[`doc_qa_agent/app.py`](doc_qa_agent/app.py) answers questions about one PDF or text file in about 90 lines. Retrieval is a
+**tool the model chooses to call**, which makes it *agentic RAG*.
+
+```mermaid
+flowchart TB
+    subgraph INGEST["1 · Start-up, once"]
+        direction LR
+        F["PDF or TXT"]:::yellow --> LD["Load"]:::orange --> SP["Split<br/>500 chars, 100 overlap"]:::orange --> EM["Embed"]:::blue --> VS[("Vector store<br/>in RAM")]:::teal
+    end
+    subgraph QUERY["2 · Every question"]
+        direction LR
+        U(["You"]):::yellow --> AG["Agent loop<br/>create_agent"]:::blue
+        AG <-->|"decides to search"| TL["search_document tool<br/>asks the vector store for 3 chunks"]:::orange
+        AG <-->|"writes the answer"| LLM["Chat model<br/>Azure OpenAI"]:::blue
+        AG <-->|"remembers"| CP[("Checkpointer<br/>thread chat-1")]:::teal
+    end
+    INGEST -->|"the tool searches this index"| QUERY
+    classDef blue fill:#0b2540,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px
+```
+
+A real run (the model's wording varies from run to run):
+
+```text
+Loaded 1 page(s) as 4 chunks. Type a question, or 'quit'.
+
+You: How many paid sick days do employees receive per year?
+  (searching for: number of paid sick days employees receive per year)
+Agent: Employees receive **6 paid sick days per year**.
+
+You: Who is the CEO of Harbor Coffee Co.?
+  (searching for: CEO of Harbor Coffee Co. name)
+Agent: I couldn't find the CEO's name in the document.
+```
+
+Step-by-step sequence, chunking on the sample file and the known limits: [docs/rag-agent.md](docs/rag-agent.md).
+To run it you need an Azure OpenAI chat and embedding deployment: [docs/getting-started.md](docs/getting-started.md).
+
+## 3 · Memory: why the agent forgets
+
+A checkpointer saves the conversation and the `thread_id` finds it. `InMemorySaver` keeps it in RAM, so **a restart wipes it**.
+`SqliteSaver` keeps it in a file, so it survives. The lab proves it with a fake model that counts the questions it can see:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P1 as App run 1
+    participant P2 as App run 2 (after a restart)
+    participant RAM as InMemorySaver
+    participant DB as SqliteSaver (file)
+    P1->>RAM: thread A: "first", "second"
+    RAM-->>P1: sees 1, then 2
+    P1->>DB: thread A: "first", "second"
+    DB-->>P1: sees 1, then 2
+    Note over P1,P2: the program exits and starts again
+    P2->>RAM: thread A: "third"
+    RAM-->>P2: sees 1 (RAM was wiped)
+    P2->>DB: thread A: "third"
+    DB-->>P2: sees 3 (read from the file)
+```
+
+More, including the one-line change for `app.py`: [docs/memory-and-persistence.md](docs/memory-and-persistence.md).
+
+## 4 · Grounding: is the answer backed by the document?
+
+A correct answer can still be ungrounded (a right number, said without ever searching). The grounding lab runs a faithful agent
+and a bluffer through four checks and shows the bluffer failing, **even when its number is right**. The agent's only protection
+today is its system prompt, which is the first rung of a ladder:
+
+```mermaid
+flowchart LR
+    P0["0 · Prompt only<br/>(this repo today)"]:::yellow --> P1["1 · Mandatory retrieval"]:::orange --> P2["2 · Citation and quote checks"]:::teal --> P3["3 · Claim verifier"]:::purple --> P4["4 · Extractive-only"]:::green
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px
+```
+
+Faithfulness is *supported claims ÷ all claims*: an answer with three claims, two supported, scores 2/3 = 0.667.
+The worked example, the lab's blind spots and exercises: [docs/grounding.md](docs/grounding.md).
+
+## 5 · Evals: measure, diagnose, improve
+
+An eval runs repeatable cases against the agent, records a trace of what it actually did, and scores the trace. The answer key
+goes to the graders only, never to the agent.
+
+```mermaid
+flowchart LR
+    CASES[("Cases<br/>inputs + references")]:::teal -->|"inputs only"| RUN["Runner"]:::purple
+    RUN --> AGENT["Agent under test"]:::blue --> TRACE[("Trace<br/>tool calls, retrieved text, answer")]:::teal
+    TRACE --> EVAL["Evaluators<br/>code, LLM judge, human"]:::orange --> REPORT["Report<br/>per case and per category"]:::green
+    CASES -.->|"references: graders only"| EVAL
+    classDef blue fill:#0b2540,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+```
+
+The headline lesson: **one average hides regressions**. Two hypothetical candidates can both pass 17 of 20 cases (85%) while one
+invents answers on 2 of the 6 questions the document cannot answer. Break the score down by category, and diagnose a failed
+case from its trace before you change anything. The page covers dataset categories, metrics, judges, the release lifecycle and a
+three-phase plan: [docs/agent-evals.md](docs/agent-evals.md).
+
+> **Honest status:** the eval harness is a **design**. `evaluate.py` and `eval_cases.jsonl` do **not** exist yet. What does exist:
+> the study guide, 64 interview questions, and the offline grounding lab.
+
+## What is built and what is not
+
+| Piece | Status |
+| --- | --- |
+| RAG agent on Azure OpenAI with memory (`doc_qa_agent/app.py`) | **Built**, run against a real deployment |
+| Four offline labs (LangGraph basics and agents, persistence, grounding check) | **Built**, verified in a fresh virtual environment |
+| Four HTML explainers and six docs pages | **Built** |
+| Overview video (Manim) | **Built** |
+| Eval runner, case dataset, calibrated judge, CI gates | **Designed only** |
+| Runtime grounding guard (claim verifier, mandatory retrieval) | **Not added**. The agent relies on its prompt |
+
+Known limits worth knowing: the sample handbook is tiny (4 chunks, and the search returns 3), so it proves the plumbing rather
+than retrieval quality. The labs use scripted fake models, so they show how things work, not how good a real model is. The
+vector index is rebuilt on every start.
+
+## Repository layout
+
+```text
+agent-rag-evals-playground/
+├── README.md                      you are here
+├── docs/
+│   ├── getting-started.md         setup, the four ways in, troubleshooting
+│   ├── langchain-vs-langgraph.md  choosing the tool
+│   ├── rag-agent.md               how the agent works
+│   ├── memory-and-persistence.md  checkpointers and thread ids
+│   ├── grounding.md               grounded vs correct, claim checks
+│   ├── agent-evals.md             the eval design
+│   └── images/                    screenshots, video preview and storyboard
+├── doc_qa_agent/
+│   ├── app.py                     the RAG agent (Azure OpenAI)
+│   ├── sample_doc.txt             a made-up employee handbook
+│   ├── .env.example               copy to .env and fill in (never commit .env)
+│   ├── requirements.txt
+│   └── labs/                      four offline labs, no API key
+├── explainers/                    four self-contained HTML guides
+└── video/                         the Manim source and the rendered overview
+```
+
+## Things to try
+
+1. Run the four [labs](doc_qa_agent/labs/README.md) and match each printed line to its explanation.
+2. Ask the agent a question, then a follow-up that only makes sense if it remembers ("Do I need a note for those?").
+3. Provoke a refusal, then a near-miss, and compare ([RAG agent exercises](docs/rag-agent.md#exercises)).
+4. Break the grounding check on purpose ([grounding exercises](docs/grounding.md#exercises)).
+5. Write five eval cases for your own document, with the answer key kept out of the agent's inputs ([check yourself](docs/agent-evals.md#check-yourself)).
+6. Re-render the video with a caption changed ([video guide](video/README.md)).
+
+## Lessons this playground teaches
+
+| Lesson | Where you see it |
+| --- | --- |
+| Start with `create_agent`. Reach for LangGraph when you need to draw the flow | [LangChain vs LangGraph](docs/langchain-vs-langgraph.md) |
+| Retrieval as a tool is flexible, but a prompt is not a guarantee | [RAG agent](docs/rag-agent.md), [Grounding](docs/grounding.md) |
+| `InMemorySaver` forgets on restart. Use a database in production | [Memory](docs/memory-and-persistence.md) |
+| A correct answer can be ungrounded | `labs/grounding_check.py` |
+| An average hides regressions. Report by category | [Agent evals](docs/agent-evals.md) |
+| Fake models test plumbing, not quality | [Labs README](doc_qa_agent/labs/README.md) |
+| Diagnose from the trace first. Change one thing at a time | [Agent evals](docs/agent-evals.md#when-a-case-fails-diagnose-before-you-edit) |
+
+## Credits and further reading
+
+- The video is rendered with [Manim Community Edition](https://www.manim.community/). Diagrams are [Mermaid](https://mermaid.js.org/), which GitHub renders in place.
+- Official docs: [LangChain](https://docs.langchain.com/oss/python/langchain/overview), [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview), [LangSmith evaluation](https://docs.langchain.com/langsmith/evaluation-concepts), [OpenAI evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
+- The sample handbook is fictional.

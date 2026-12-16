@@ -1,0 +1,172 @@
+1
+00:00:04,400 --> 00:00:10,266
+Build an agent that answers from a document, then measure whether you can trust it.
+
+2
+00:00:11,566 --> 00:00:15,166
+You have a document: an employee handbook.
+
+3
+00:00:15,166 --> 00:00:17,533
+You ask it a question.
+
+4
+00:00:17,533 --> 00:00:23,266
+A plain LLM never saw the handbook, so it guesses. Fluent. Confident. Wrong.
+
+5
+00:00:23,266 --> 00:00:27,400
+An agent that searches the document can answer from it.
+
+6
+00:00:31,700 --> 00:00:35,633
+That is this repo: build the agent, then measure it.
+
+7
+00:00:38,033 --> 00:00:47,233
+LangChain: a ready-made loop. The model asks for a tool, your code runs it, repeat.
+
+8
+00:00:47,233 --> 00:00:53,133
+LangGraph: you draw the flow. Nodes read and write one shared state.
+
+9
+00:00:53,133 --> 00:00:58,066
+Branch, loop, run in parallel, pause for a human, resume later.
+
+10
+00:00:58,066 --> 00:01:04,200
+Start with create_agent. Move to LangGraph to draw the flow, pause, or run in parallel.
+
+11
+00:01:06,300 --> 00:01:11,166
+Start-up, done once: load the file, then split it into chunks.
+
+12
+00:01:11,166 --> 00:01:16,266
+Chunks overlap, so an answer is never cut in half.
+
+13
+00:01:16,266 --> 00:01:21,866
+Embeddings turn each chunk into numbers. Similar meaning → nearby numbers.
+
+14
+00:01:21,866 --> 00:01:28,166
+The vector store keeps them. A question is embedded too, and the closest chunks come back.
+
+15
+00:01:30,166 --> 00:01:34,033
+Agentic RAG: the model decides when to search.
+
+16
+00:01:34,033 --> 00:01:36,200
+You ask a question.
+
+17
+00:01:36,200 --> 00:01:40,433
+The agent sends it to the model, with the tool list.
+
+18
+00:01:40,433 --> 00:01:45,100
+The model does not answer yet. It asks for the search tool.
+
+19
+00:01:45,100 --> 00:01:47,600
+The agent runs the tool…
+
+20
+00:01:47,600 --> 00:01:51,833
+…which asks the vector store for the closest chunks.
+
+21
+00:01:51,833 --> 00:01:55,766
+3 passages come back, with page numbers if any.
+
+22
+00:01:55,766 --> 00:02:00,266
+The agent passes the question and passages to the model.
+
+23
+00:02:00,266 --> 00:02:04,500
+Now the model answers, using only what it was given.
+
+24
+00:02:04,500 --> 00:02:06,633
+The answer reaches you.
+
+25
+00:02:08,433 --> 00:02:15,233
+A real run against Azure OpenAI (the app in doc_qa_agent/).
+
+26
+00:02:15,233 --> 00:02:20,433
+It searched both times, and the missing fact got a refusal, not a guess.
+
+27
+00:02:22,133 --> 00:02:28,270
+Memory = a checkpointer + a thread_id. Same thread: it remembers earlier questions.
+
+28
+00:02:28,270 --> 00:02:31,300
+Now restart the app…
+
+29
+00:02:31,300 --> 00:02:36,666
+A third question arrives. RAM forgot everything. The database did not.
+
+30
+00:02:36,666 --> 00:02:42,300
+In production, use a database checkpointer, and one thread_id per conversation.
+
+31
+00:02:50,500 --> 00:02:58,300
+Take an example answer. Check it claim by claim, against the passages it was given.
+
+32
+00:02:58,300 --> 00:03:03,666
+Two of the three claims are supported, so the answer is not fully grounded.
+
+33
+00:03:05,266 --> 00:03:10,266
+This repo has the first layer. The rest needs a way to measure it.
+
+34
+00:03:11,466 --> 00:03:17,500
+An eval runs repeatable cases, records what the agent did, and scores the record.
+
+35
+00:03:17,500 --> 00:03:21,700
+The answer key is never shown to the agent being tested.
+
+36
+00:03:23,400 --> 00:03:29,133
+Two example candidates both pass 17 of 20 cases: 85%. Are they equally good?
+
+37
+00:03:29,133 --> 00:03:32,166
+Break the score down by category…
+
+38
+00:03:32,166 --> 00:03:36,966
+…and B invents answers for 2 of the 6 unanswerable questions.
+
+39
+00:03:36,966 --> 00:03:41,166
+Report by category, and set a gate on critical failures.
+
+40
+00:03:42,766 --> 00:03:48,500
+When a case fails, trace it first: did the agent even retrieve the evidence?
+
+41
+00:03:48,500 --> 00:03:52,700
+Change one thing, then rerun the same cases and compare.
+
+42
+00:03:54,100 --> 00:04:00,266
+What exists today: guides, a working RAG agent, offline labs and an evals playbook.
+
+43
+00:04:00,266 --> 00:04:04,566
+What is next: an eval runner, built in three small phases.
+

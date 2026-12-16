@@ -1,0 +1,11 @@
+# Normalise line endings so the repo looks the same on Windows, macOS and Linux.
+* text=auto eol=lf
+
+# Binary files: never touch them.
+*.mp4 binary
+*.png binary
+*.gif binary
+
+# The explainers are single-line, multi-megabyte HTML files. Keep their bytes as they are, and keep them out of diffs
+# and language statistics.
+explainers/*.html -text -diff linguist-generated linguist-documentation

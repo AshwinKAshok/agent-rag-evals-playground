@@ -1,0 +1,6 @@
+langchain
+langchain-openai
+langchain-text-splitters
+numpy
+pypdf
+python-dotenv
