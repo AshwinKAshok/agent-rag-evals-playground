@@ -52,6 +52,9 @@ retrieves chunk 2, which also carries the dress code, so retrieval returns more 
 > **Honest caveat:** with only 4 chunks and `k=3`, every search returns three quarters of the whole document.
 > This sample proves the *plumbing* works, not that retrieval is good. To feel retrieval quality, run the agent on a long PDF.
 
+**Going deeper:** who parses, chunks and embeds, where your text goes, how vector databases store and search vectors, and how
+keyword (BM25), vector and hybrid search compare on this same handbook: [Under the hood: retrieval](retrieval-deep-dive.md).
+
 ## Phase 2: answer a question (every turn)
 
 Retrieval is a **tool** the model chooses to call. That is what makes this *agentic* RAG.
@@ -166,6 +169,7 @@ Do these in order. Each one teaches one idea.
 
 ## Where next
 
+- What happens to the document, and how does search really work? [Under the hood: retrieval](retrieval-deep-dive.md)
 - Why does it forget on restart, and how do you fix it? [Memory and persistence](memory-and-persistence.md)
 - How do you know the answer came from the document? [Grounding](grounding.md)
 - How do you *measure* all of this? [Agent evals](agent-evals.md)

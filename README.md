@@ -43,6 +43,7 @@ flowchart LR
 | **Read it with diagrams** | Start at [Getting started](docs/getting-started.md), then the pages in the table below | 30 min | Nothing |
 | **See it run, without a key** | Run the [offline labs](doc_qa_agent/labs/README.md) | 10 min | Python 3.10+ |
 | **Chat with a real document** | Run the [RAG agent](docs/rag-agent.md) on the sample handbook or your own PDF | 20 min | An Azure OpenAI deployment |
+| **Understand retrieval deeply** | Read [Under the hood](docs/retrieval-deep-dive.md) and run its lab: parsing, chunking, embeddings, vector databases, BM25, hybrid search | 45 min | Python 3.10+ |
 | **Go deep, interactively** | Open the [explainers](explainers/README.md), including 64 interview questions | 1 h+ | A browser |
 
 ### Quick start (no API key needed)
@@ -65,10 +66,10 @@ flowchart TB
     subgraph LEARN["Learn visually"]
         V["Overview video<br/>4 min, captions"]:::purple
         X["4 HTML explainers<br/>3 guides, 1 interactive"]:::purple
-        D["6 short docs<br/>diagrams, tables, exercises"]:::purple
+        D["7 short docs<br/>diagrams, tables, exercises"]:::purple
     end
     subgraph RUN["Run it"]
-        L["4 offline labs<br/>fake models, no API key"]:::green
+        L["5 offline labs<br/>fake models, no API key"]:::green
         A["The RAG agent<br/>doc_qa_agent/app.py<br/>needs an Azure key"]:::orange
     end
     subgraph NEXT["Designed, not built yet"]
@@ -85,6 +86,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | LangChain vs LangGraph | [docs/langchain-vs-langgraph.md](docs/langchain-vs-langgraph.md) | `labs/langgraph_basics.py`, `labs/langgraph_agents.py` | [LangChain and LangGraph guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/langchain-langgraph-guide.html) |
 | The RAG agent | [docs/rag-agent.md](docs/rag-agent.md) | `doc_qa_agent/app.py` (Azure key) | [Document-QA report](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/doc-qa-agent-report.html) |
+| Retrieval under the hood | [docs/retrieval-deep-dive.md](docs/retrieval-deep-dive.md) | `labs/retrieval_lab.py` | [The lab's output, explained](doc_qa_agent/labs/README.md#retrieval_labpy) |
 | Memory and persistence | [docs/memory-and-persistence.md](docs/memory-and-persistence.md) | `labs/persist_demo.py` | in the two guides above |
 | Grounding | [docs/grounding.md](docs/grounding.md) | `labs/grounding_check.py` | [Evals study guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide.html) |
 | Agent evals | [docs/agent-evals.md](docs/agent-evals.md) | *(the runner is designed, not built)* | [Interactive evals guide](https://ashwinkashok.github.io/agent-rag-evals-playground/explainers/agent-evals-study-guide-interactive.html) |
@@ -156,6 +158,38 @@ Agent: I couldn't find the CEO's name in the document.
 
 Step-by-step sequence, chunking on the sample file and the known limits: [docs/rag-agent.md](docs/rag-agent.md).
 To run it you need an Azure OpenAI chat and embedding deployment: [docs/getting-started.md](docs/getting-started.md).
+
+### Under the hood: what happens to your document
+
+**Who parses, who chunks, and where does it go?** Parsing (`pypdf`, or `open()` for a text file) and chunking (LangChain's
+`RecursiveCharacterTextSplitter`) run **on your machine**, with no model involved. Only the chunk text goes to Azure, where the
+embedding model turns each chunk into a **vector** of 1,536 numbers. The vectors stay in your program's RAM, and each search
+compares the question's vector with all of them.
+
+```mermaid
+flowchart LR
+    F["Your file"]:::yellow --> P["Parse<br/>pypdf or open()<br/>your machine"]:::orange --> C["Chunk<br/>text splitter<br/>your machine"]:::orange --> E["Embed<br/>Azure OpenAI<br/>1,536 numbers per chunk"]:::blue --> S[("Store<br/>InMemoryVectorStore<br/>your RAM")]:::teal
+    Q(["Each search"]):::yellow --> R["Rank every chunk<br/>by cosine similarity<br/>your machine"]:::teal
+    S --> R --> M["Top 3 chunks to the<br/>chat model, in Azure"]:::blue
+    classDef blue fill:#0b2540,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px
+```
+
+There is more than one way to search. The [retrieval lab](doc_qa_agent/labs/retrieval_lab.py) (no key needed) asks the sample
+handbook six questions three ways:
+
+| Search | Finds | Right chunk first |
+| --- | --- | --- |
+| Keyword, ranked with **BM25** | The same words | 3 of 6. "I feel **ill**…" finds nothing, because the handbook says "sick" |
+| **Vector** (embeddings) | The same meaning | 6 of 6 |
+| **Hybrid** (both, fused with RRF) | Both | 5 of 6, plus one exact tie |
+
+That is 4 tiny chunks and paraphrased questions; for exact codes, names and IDs, BM25 is the stronger tool. And retrieval does not
+have to mean a vector database: a SQL lookup, a keyword index or an API call is retrieval too. Embeddings, vector databases and
+HNSW, BM25 step by step, "semantic" vs hybrid search, rerankers and the strategies used in industry are all in
+[docs/retrieval-deep-dive.md](docs/retrieval-deep-dive.md).
 
 ## 3 · Memory: why the agent forgets
 
@@ -232,8 +266,8 @@ three-phase plan: [docs/agent-evals.md](docs/agent-evals.md).
 | Piece | Status |
 | --- | --- |
 | RAG agent on Azure OpenAI with memory (`doc_qa_agent/app.py`) | **Built**, run against a real deployment |
-| Four offline labs (LangGraph basics and agents, persistence, grounding check) | **Built**, verified in a fresh virtual environment |
-| Four HTML explainers and six docs pages | **Built** |
+| Five offline labs (LangGraph basics and agents, persistence, grounding check, retrieval) | **Built**, verified in a fresh virtual environment |
+| Four HTML explainers and seven docs pages | **Built** |
 | Overview video (Manim) | **Built** |
 | Eval runner, case dataset, calibrated judge, CI gates | **Designed only** |
 | Runtime grounding guard (claim verifier, mandatory retrieval) | **Not added**. The agent relies on its prompt |
@@ -253,6 +287,7 @@ agent-rag-evals-playground/
 │   ├── getting-started.md         setup, the four ways in, troubleshooting
 │   ├── langchain-vs-langgraph.md  choosing the tool
 │   ├── rag-agent.md               how the agent works
+│   ├── retrieval-deep-dive.md     parsing, chunking, embeddings, vector DBs, BM25, hybrid search
 │   ├── memory-and-persistence.md  checkpointers and thread ids
 │   ├── grounding.md               grounded vs correct, claim checks
 │   ├── agent-evals.md             the eval design
@@ -262,19 +297,20 @@ agent-rag-evals-playground/
 │   ├── sample_doc.txt             a made-up employee handbook
 │   ├── .env.example               copy to .env and fill in (never commit .env)
 │   ├── requirements.txt
-│   └── labs/                      four offline labs, no API key
+│   └── labs/                      five offline labs, no API key
 ├── explainers/                    four self-contained HTML guides
 └── video/                         the Manim source and the rendered overview
 ```
 
 ## Things to try
 
-1. Run the four [labs](doc_qa_agent/labs/README.md) and match each printed line to its explanation.
+1. Run the five [labs](doc_qa_agent/labs/README.md) and match each printed line to its explanation.
 2. Ask the agent a question, then a follow-up that only makes sense if it remembers ("Do I need a note for those?").
 3. Provoke a refusal, then a near-miss, and compare ([RAG agent exercises](docs/rag-agent.md#exercises)).
-4. Break the grounding check on purpose ([grounding exercises](docs/grounding.md#exercises)).
-5. Write five eval cases for your own document, with the answer key kept out of the agent's inputs ([check yourself](docs/agent-evals.md#check-yourself)).
-6. Re-render the video with a caption changed ([video guide](video/README.md)).
+4. Teach BM25 that "ill" means "sick", and watch its score in the retrieval lab change ([retrieval exercises](docs/retrieval-deep-dive.md#exercises)).
+5. Break the grounding check on purpose ([grounding exercises](docs/grounding.md#exercises)).
+6. Write five eval cases for your own document, with the answer key kept out of the agent's inputs ([check yourself](docs/agent-evals.md#check-yourself)).
+7. Re-render the video with a caption changed ([video guide](video/README.md)).
 
 ## Lessons this playground teaches
 
@@ -282,6 +318,8 @@ agent-rag-evals-playground/
 | --- | --- |
 | Start with `create_agent`. Reach for LangGraph when you need to draw the flow | [LangChain vs LangGraph](docs/langchain-vs-langgraph.md) |
 | Retrieval as a tool is flexible, but a prompt is not a guarantee | [RAG agent](docs/rag-agent.md), [Grounding](docs/grounding.md) |
+| Vectors match meaning, BM25 matches exact words. Hybrid search gets both | [Under the hood](docs/retrieval-deep-dive.md), `labs/retrieval_lab.py` |
+| A similarity score is relative: a wrong match can outscore a right one | [Under the hood](docs/retrieval-deep-dive.md#real-scores-on-the-handbook) |
 | `InMemorySaver` forgets on restart. Use a database in production | [Memory](docs/memory-and-persistence.md) |
 | A correct answer can be ungrounded | `labs/grounding_check.py` |
 | An average hides regressions. Report by category | [Agent evals](docs/agent-evals.md) |
