@@ -17,7 +17,7 @@ flowchart TD
 | --- | --- | --- |
 | 1. Watch | A browser | The whole story in 4 minutes: why, LangChain vs LangGraph, RAG, memory, grounding, evals |
 | 2. Read | A browser | Three illustrated study guides with diagrams, step-through animations and 64 interview questions |
-| 3. Labs | Python 3.10+ | Scripts that show state, pauses, memory, grounding checks and search ranking in your own terminal |
+| 3. Labs | Python 3.10+ | Scripts that show state, pauses, memory, grounding checks, search ranking and reranking in your own terminal |
 | 4. Agent | Python 3.10+ and an Azure OpenAI (Microsoft Foundry) resource | A real document Q&A agent you can talk to |
 
 ## Path 1: watch the video
@@ -62,7 +62,7 @@ python doc_qa_agent/labs/persist_demo.py           # memory survives a restart o
 python doc_qa_agent/labs/grounding_check.py        # a faithful agent passes, a bluffer fails
 python doc_qa_agent/labs/langgraph_basics.py       # state, Send, Command, interrupt, middleware
 python doc_qa_agent/labs/langgraph_agents.py       # the agent loop as a graph, a support desk
-python doc_qa_agent/labs/retrieval_lab.py          # BM25 vs vectors vs hybrid search, from scratch
+python doc_qa_agent/labs/retrieval_lab.py          # BM25 vs vectors vs hybrid search, then reranking, from scratch
 ```
 
 If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope Process Bypass` first.
@@ -159,7 +159,7 @@ handbook, got a refusal instead of a guess. To use your own file, pass a path to
 | --- | --- |
 | When to use LangChain and when to use LangGraph | [LangChain vs LangGraph](langchain-vs-langgraph.md) |
 | How the document agent works, line by line | [The RAG agent](rag-agent.md) |
-| What happens to my document: parsing, chunking, embeddings, vector databases, BM25, hybrid search | [Under the hood: retrieval](retrieval-deep-dive.md) |
+| What happens to my document: parsing, chunking, embeddings, vector databases, BM25, hybrid search, reranking | [Under the hood: retrieval](retrieval-deep-dive.md) |
 | Why a chat forgets after a restart | [Memory and persistence](memory-and-persistence.md) |
 | Whether an answer can be trusted | [Grounding](grounding.md) |
 | How to measure and improve an agent | [Agent evals](agent-evals.md) |

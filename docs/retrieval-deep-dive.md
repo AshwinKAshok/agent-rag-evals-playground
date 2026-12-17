@@ -5,8 +5,9 @@
 
 This page follows one real file, [`sample_doc.txt`](../doc_qa_agent/sample_doc.txt), through
 [`app.py`](../doc_qa_agent/app.py). Then it zooms out to how production systems do each step. Every number here comes from a
-real run, either of the offline [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or of the Azure OpenAI embedding
-deployment (`text-embedding-3-small`). Read [The RAG agent](rag-agent.md) first if you have not.
+real run, either of the offline [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or of the Azure OpenAI
+deployments (`text-embedding-3-small` for embeddings, `gpt-6-luna` as a reranker). Read [The RAG agent](rag-agent.md) first if
+you have not.
 
 **Contents**
 
@@ -21,15 +22,16 @@ deployment (`text-embedding-3-small`). Read [The RAG agent](rag-agent.md) first 
 9. [Keyword vs vector vs semantic vs hybrid search](#9-keyword-vs-vector-vs-semantic-vs-hybrid-search)
 10. [BM25 from scratch](#10-bm25-from-scratch)
 11. [BM25's relatives, from TF-IDF to rerankers](#11-bm25s-relatives-from-tf-idf-to-rerankers)
-12. [Retrieval strategies used in industry](#12-retrieval-strategies-used-in-industry)
-13. [Measuring retrieval](#13-measuring-retrieval)
-14. [Glossary](#glossary), [Exercises](#exercises), [Sources](#sources)
+12. [Reranking: a second, closer look](#12-reranking-a-second-closer-look)
+13. [Retrieval strategies used in industry](#13-retrieval-strategies-used-in-industry)
+14. [Measuring retrieval](#14-measuring-retrieval)
+15. [Glossary](#glossary), [Exercises](#exercises), [Sources](#sources)
 
 Run the lab alongside this page. It needs no API key:
 
 ```powershell
 python doc_qa_agent/labs/retrieval_lab.py            # offline
-python doc_qa_agent/labs/retrieval_lab.py --azure    # optional: recompute the vector scores with your own deployment
+python doc_qa_agent/labs/retrieval_lab.py --azure    # optional: recompute the vector scores and reranker grades live
 ```
 
 ## The whole journey in one picture
@@ -199,7 +201,7 @@ a question about sick days both land on it.
 | Count | More vectors to store | Fewer |
 
 > **Measure, do not guess.** Run the same questions at two sizes (for example `500/100` and `1000/200`) and count how often the
-> right passage comes back. [Section 13](#13-measuring-retrieval) shows how.
+> right passage comes back. [Section 14](#14-measuring-retrieval) shows how.
 
 ## 4. Embeddings: meaning as a list of numbers
 
@@ -452,7 +454,8 @@ flowchart LR
 2. **In Azure AI Search,** the **semantic ranker** is a *second stage*. It takes the top results of a BM25 or hybrid query and
    re-orders them with Microsoft language models adapted from Bing. It reports a separate `@search.rerankerScore` from 0 to 4,
    can return captions and answers, and can optionally (in preview) rewrite the query into up to 10 variants. It does not find
-   documents on its own; it re-ranks what keyword or hybrid search already found.
+   documents on its own; it re-ranks what keyword or hybrid search already found. [Section 12](#12-reranking-a-second-closer-look)
+   explains how rerankers work.
 
 ### How hybrid fusion works: Reciprocal Rank Fusion (RRF)
 
@@ -503,8 +506,9 @@ Why BM25 missed three times:
 | Can I wear sneakers at work? | "at" twice and "work" in chunk 1; "wear" and "at" in chunk 2 | "sneakers" is not in the text ("shoes" is), and chunk 1 is shorter |
 
 And hybrid's "miss" on payday is an **exact tie**: chunk 2 got 1/61 (BM25 #1) + 1/63 (vector #3), and chunk 3 got 1/63 + 1/61.
-Fusing a bad list with a good one can drag the good one down. Rerankers, or weighting one list more (Azure AI Search supports
-vector weights), fix that.
+Fusing a bad list with a good one can drag the good one down. A reranker fixes it, as
+[section 12](#12-reranking-a-second-closer-look) shows on this very question; so can weighting one list more (Azure AI Search
+supports vector weights).
 
 > **Honest caveat:** this is 4 chunks and 6 conversational questions, written on purpose with different words from the
 > handbook. It shows *why* vectors help with paraphrases. It does **not** show that vectors beat BM25 in general. On the BEIR
@@ -515,7 +519,7 @@ vector weights), fix that.
 
 ### Which is better, and when to use which
 
-There is no single winner. Use this as a starting point, then [measure](#13-measuring-retrieval):
+There is no single winner. Use this as a starting point, then [measure](#14-measuring-retrieval):
 
 | Your situation | Start with | Why |
 | --- | --- | --- |
@@ -734,7 +738,7 @@ Left to right: more understanding of meaning, and more compute.
 | SPLADE | Learned sparse | A model gives each word a weight, *including words that are not in the text* (it could add "ill" to a passage about "sick"), and still uses an inverted index | A model at index and query time |
 | Bi-encoder (DPR, `text-embedding-3`) | Dense | One vector per text, compared with cosine. What this repo uses | One embedding per query |
 | ColBERT | Late interaction | One vector *per token*; each query token finds its best match in the passage, and the matches add up | Many vectors per chunk |
-| Cross-encoder reranker | Reranker | Reads the question and the passage *together* and outputs relevance. The most accurate and the slowest, so run it only on the top 20 to 100 | One model call per (question, passage) |
+| Cross-encoder reranker | Reranker | Reads the question and the passage *together* and outputs relevance. The most accurate and the slowest, so run it only on the top 20 to 100. [Section 12](#12-reranking-a-second-closer-look) covers it | One model call per (question, passage) |
 
 The production pattern is **retrieve wide and cheap, then rerank narrow and expensive**:
 
@@ -747,12 +751,179 @@ flowchart LR
     classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
 ```
 
-## 12. Retrieval strategies used in industry
+## 12. Reranking: a second, closer look
+
+**Reranking** is a second search stage. The first stage (BM25, vector or hybrid search) quickly pulls a **shortlist** from
+everything you have indexed. A **reranker** then reads each shortlisted chunk *together with the question*, gives it a new
+score and re-orders the list, so that only the best few reach the chat model. A reranker never searches the whole collection.
+It only re-orders what the first stage found.
+
+Think of a library. The first stage is a librarian who pulls 50 likely books off the shelves in seconds, judging by titles and
+the catalogue. The reranker is a subject expert who opens each of those 50 at the right page, reads it with your question in
+mind and hands you the best five. The expert judges far better, but is far too slow to read the whole library.
+
+### Why the first stage ranks imperfectly
+
+- **BM25 only counts shared words.** "When is payday?" shares nothing useful with "Pay is issued every second Friday", so BM25
+  ranked the payday chunk third ([section 9](#the-labs-scoreboard)).
+- **A bi-encoder decides before it sees the question.** `text-embedding-3-small` turns each chunk into one vector *when the
+  document is indexed*, so everything the chunk says is squeezed into 1,536 numbers before anyone asks anything. The question
+  then meets that summary through a single cosine. That is what makes vector search fast, and what limits its precision: the
+  payday chunk won with only 0.330, against 0.291 for the Contact chunk.
+- **Fusion can blur a good list with a bad one.** RRF gave the payday chunk and a wrong chunk exactly the same score.
+
+### Bi-encoder vs cross-encoder
+
+```mermaid
+flowchart LR
+    subgraph BI["Bi-encoder: the first stage"]
+        direction TB
+        bq["Question"]:::yellow --> be1["Encoder"]:::blue --> bv1["Question vector"]:::blue --> cos["Cosine<br/>one dot product"]:::orange
+        bc["Chunk"]:::yellow --> be2["Encoder<br/>run once, at indexing time"]:::blue --> bv2[("Chunk vector<br/>stored")]:::teal --> cos
+    end
+    subgraph CE["Cross-encoder: the reranker"]
+        direction TB
+        cin["Question + chunk<br/>as ONE input"]:::yellow --> ct["Transformer<br/>every question word attends<br/>to every chunk word"]:::purple --> cs["Relevance score<br/>no vector"]:::green
+    end
+    BI ~~~ CE
+    classDef blue fill:#0b2540,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+    classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
+    classDef green fill:#12351d,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+    classDef yellow fill:#3a3012,stroke:#e3b341,color:#e6edf3,stroke-width:2px
+```
+
+| | Bi-encoder (first stage) | Cross-encoder (reranker) |
+| --- | --- | --- |
+| Input | One text at a time | The question and one passage, together |
+| The chunk side | Computed once at indexing time, then stored | Cannot be stored: the score depends on the pair |
+| Output | A vector, compared with cosine | One relevance score, and no vector |
+| Work per question over N chunks | One embedding, then N cheap dot products (or an ANN index) | N full model runs |
+| Accuracy | Good | Better: the model reads the question and the passage side by side |
+| Use it for | Searching millions of chunks | Re-ordering the top 20 to 100 |
+
+Inside a cross-encoder, the question and the passage pass through the transformer as one input, so attention can connect
+"payday" with "Pay is issued every second Friday" directly. The price is that nothing can be computed ahead of time. The
+Sentence-Transformers documentation puts a number on it: clustering 10,000 sentences with a cross-encoder means scoring about
+50 million pairs, roughly 65 hours, while a bi-encoder embeds them in about 5 seconds. Hence the split: BM25 and the bi-encoder
+**retrieve**; the cross-encoder **reranks**.
+
+### What happens during a rerank
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Your app
+    participant S as Search index (BM25 + vectors)
+    participant R as Reranker
+    participant L as Chat model
+    A->>S: the question
+    S-->>A: shortlist: top 50 after RRF
+    loop every shortlisted chunk, in parallel
+        A->>R: (question, chunk)
+        R-->>A: relevance score
+    end
+    Note over A,S: sort by the new score,<br/>drop low scores, keep the top 5
+    A->>L: question + the 5 best chunks
+    L-->>A: answer with citations
+```
+
+### A real run on the handbook (lab step 6)
+
+This repo installs no cross-encoder, so lab step 6 uses the chat model (`gpt-6-luna`) as the reranker. It sends one
+(question, chunk) pair per call, with this prompt, and reads back a number:
+
+```text
+Question: {q}
+
+Passage:
+{p}
+
+On a scale of 0 to 10, how well does this passage answer the question? 10 = it contains the answer, 0 = unrelated. Reply with only the number.
+```
+
+An excerpt of the output, with the full run in the [labs README](../doc_qa_agent/labs/README.md#retrieval_labpy):
+
+```text
+6  RERANK  hybrid's top 3 again, graded 0-10 by a chat model that reads the question with each chunk
+   "When is payday?"  (answer in chunk 3)
+      hybrid   2 > 3 > 1   RRF    0.0323 0.0323 0.0161     TIE with chunk 3
+      reranked 3 > 2 > 1   grade  10 0 0                   ok, keeps 1 of 3
+   "Can I wear sneakers at work?"  (answer in chunk 2)
+      hybrid   2 > 1 > 3   RRF    0.0325 0.0323 0.0161     ok
+      reranked 2 > 1 > 3   grade  7 0 0                    ok, keeps 1 of 3
+   "Who is the CEO?"  (answer is NOT in the document)
+      hybrid   4 > 2 > 3   RRF    0.0323 0.0323 0.0164
+      reranked 4 > 2 > 3   grade  0 0 0                    keeps 0 of 3
+   top-1 right on the 6 answerable questions: hybrid 5/6 | reranked 6/6
+   recall@3 (answer anywhere in the top 3):    hybrid 6/6 | reranked 6/6   re-ordering cannot add a chunk
+   MRR (mean of 1/rank of the answer, 0 if missing): hybrid 0.917 | reranked 1.000
+   chunks handed to the answering model: 21 without the cutoff, 6 with it; none at all for "Who is the CEO?"
+```
+
+"When is payday?" before, during and after the rerank:
+
+| | Chunk 2 (Time off, Dress code) | Chunk 3 (Tips and pay, Equipment) | Chunk 1 (Working hours) |
+| --- | --- | --- | --- |
+| **Before:** hybrid's RRF score and rank | 0.0323, #1 | 0.0323, #2 (an exact tie) | 0.0161, #3 |
+| **During:** the reranker reads the question with the chunk | 0 / 10 | 10 / 10 | 0 / 10 |
+| **After:** the new order | #2, dropped by the cutoff | **#1, kept** | #3, dropped |
+
+What the run shows:
+
+1. **It fixed the ranking.** Top-1 went from 5/6 to 6/6, and MRR from 0.917 to 1.000.
+2. **It cannot fix recall.** Recall@3 stayed at 6/6. A reranker only re-orders the shortlist: if the right chunk is not on it,
+   no reranker can bring it back. That is why the first stage is tuned for recall and shortlists generously.
+3. **Its scores mean something on their own.** Cosine similarity is relative: chunk 4 scored 0.317 for "Who is the CEO?",
+   although no chunk mentions a CEO. The reranker gave all three CEO candidates 0. With a cutoff of 3, the chat model receives
+   6 chunks instead of 21 for the seven questions, and none at all for the CEO question, which makes "it is not in the
+   document" the easy answer.
+4. **Partial answers get partial grades.** "Can I wear sneakers at work?" got a median of 7, not 10: the handbook only says
+   "Closed-toe, non-slip shoes are required behind the counter". Azure's semantic ranker uses the same idea on its 0-to-4
+   scale, where 4 answers the question completely and 2 answers it partly.
+5. **An LLM grader drifts a little.** Across our runs, "ill" got 7 to 10 and "sneakers" 6 to 10, while every other grade and
+   every order stayed the same. Keep cutoffs coarse. Azure's documentation gives the same advice for `@search.rerankerScore`.
+6. **It costs one model call per pair:** 21 here. The lab sends them in parallel with `model.batch`, and the whole live run,
+   embeddings included, took about 16 seconds.
+
+> **Honest caveat:** four chunks are too few to show what a reranker is worth. Here hybrid already had the right chunk first on
+> 5 of 6 questions. Rerankers matter more on large collections, where the right chunk often lands far down the first stage's
+> list. Measure on your own questions, before and after, with the metrics in [section 14](#14-measuring-retrieval).
+
+### Kinds of reranker
+
+| Kind | How it scores | Examples | Trade-off |
+| --- | --- | --- | --- |
+| **Cross-encoder** | One transformer reads the (question, passage) pair and outputs a relevance score | [`cross-encoder/ms-marco-MiniLM-L6-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) (trained on MS MARCO), [`BAAI/bge-reranker-v2-m3`](https://huggingface.co/BAAI/bge-reranker-v2-m3) (multilingual). Nogueira and Cho's BERT re-ranker (2019) took the top of the MS MARCO passage leaderboard, 27% better in MRR@10 than the previous best | Accurate. You host the model; one run per pair |
+| **Hosted rerank API** | The same idea as a service: send the question and a list of passages, get them back sorted, with scores | Azure AI Search's **semantic ranker** reranks the top 50 of a BM25 or RRF result and returns `@search.rerankerScore` from 0 to 4. **Cohere Rerank** takes a `query`, a list of `documents` and `top_n` | Nothing to host, billed per use. Your text goes to the service |
+| **Late interaction** | Keeps one vector *per token* of every passage, computed ahead of time. At query time each query token takes its best match in the passage (MaxSim), and the matches are added up | ColBERT, which its authors measured at two orders of magnitude faster than BERT re-rankers, with competitive quality | Many vectors per chunk to store. Can rerank, or retrieve on its own |
+| **LLM, pointwise** | Ask a chat model to grade each (question, passage) pair | Lab step 6 | Easy to try if you already have a chat deployment. Every grade is a full chat call, and grades drift a little |
+| **LLM, listwise** | Give the model several passages at once and ask for an order, such as `[2] > [3] > [1]`. For a long list, slide a window from the back of the list to the front | RankGPT (Sun et al., 2023), which found instructed LLMs competitive with, and sometimes better than, supervised rerankers | Compares passages with each other, but needs long prompts |
+
+ColBERT's MaxSim score, as defined in the paper:
+
+```math
+S(q, d) \;=\; \sum_{i \,\in\, \text{query tokens}} \; \max_{j \,\in\, \text{passage tokens}} \; E_{q_i} \cdot E_{d_j}
+```
+
+### When to add a reranker
+
+- **Measure first.** If recall@k is high but top-1 or MRR is low, the right chunk is being found and ranked badly: a reranker
+  is the fix. If recall@k is low, fix the first stage (chunking, hybrid search, query rewriting) instead.
+- **Shortlist wide, keep few.** The Sentence-Transformers example retrieves about 100 candidates; Azure's semantic ranker
+  reranks the top 50. Then give the chat model the best 3 to 5, or everything above a cutoff.
+- **Budget the latency.** Every question now costs one reranker run per candidate. Send them in parallel.
+- **Check what a cutoff throws away.** A reranker judges the question literally. In [exercise 4](#exercises), "Who fixes a
+  broken grinder?" got 0 for the right chunk in five calls out of seven, because the handbook says to report a broken grinder,
+  not who fixes it. A cutoff would have dropped the one useful chunk.
+
+## 13. Retrieval strategies used in industry
 
 | Strategy | The problem it fixes | How | In this repo? |
 | --- | --- | --- | --- |
 | **Hybrid search** | Vocabulary mismatch in either direction | BM25 + vector, fused with RRF | Lab step 5 only |
-| **Reranking** | The right chunk is retrieved but ranked 7th | A cross-encoder or Azure's semantic ranker over the top 20 to 100 | No |
+| **Reranking** | The right chunk is retrieved but ranked 7th | A cross-encoder or Azure's semantic ranker over the top 20 to 100 | Lab step 6 only, with the chat model as the reranker ([section 12](#12-reranking-a-second-closer-look)) |
 | **Query rewriting** | Chatty or vague questions, follow-ups like "what about those?" | An LLM rewrites the question into a standalone search query | **Yes.** The agent writes its own search text: the `(searching for: …)` line |
 | Multi-query | One phrasing misses | Generate several variants, search each, fuse with RRF (Azure's query rewrite makes up to 10) | No |
 | HyDE | The question looks nothing like the answer | An LLM writes a *hypothetical* answer; embed that instead of the question | No |
@@ -783,7 +954,7 @@ flowchart LR
     classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
 ```
 
-## 13. Measuring retrieval
+## 14. Measuring retrieval
 
 Measure retrieval **on its own**, before judging answers. If the right chunk never arrives, no prompt can save the answer.
 You need a list of questions, each with the chunk (or chunks) that holds its answer. The lab has six.
@@ -798,6 +969,10 @@ You need a list of questions, each with the chunk (or chunks) that holds its ans
 
 BM25's MRR, worked out: the ranks of the right chunk were 1, missing, 3, 1, 2, 1, so
 (1 + 0 + 1/3 + 1 + 1/2 + 1) / 6 = **0.639**.
+
+Lab step 6 puts a reranker on top of hybrid: top-1 6/6, recall@3 6/6, MRR 1.000. MRR rose while recall stayed put. That
+pattern, the right chunk found but ranked too low, is exactly the problem a reranker solves
+([section 12](#12-reranking-a-second-closer-look)).
 
 The full evaluation design, including answer and grounding metrics, is in [Agent evals](agent-evals.md).
 
@@ -817,7 +992,11 @@ The full evaluation design, including answer and grounding metrics, is in [Agent
 | BM25 | The standard keyword-ranking formula: IDF × saturated, length-normalised term frequency |
 | IDF | Inverse document frequency: rare words weigh more |
 | RRF | Reciprocal Rank Fusion: merges ranked lists by adding 1/(60 + rank) |
-| Reranker | A slower, more accurate model that re-orders the top results |
+| Reranker | A second-stage model that reads the question with each shortlisted result and re-orders them. Slower and more accurate than the first stage |
+| Bi-encoder | Encodes the question and each chunk separately into vectors, so chunk vectors can be computed ahead of time. The first stage of vector search |
+| Cross-encoder | Encodes the question and one passage together and outputs a relevance score. The classic reranker |
+| Late interaction | ColBERT's middle way: per-token vectors computed ahead of time, matched at query time with MaxSim |
+| Pointwise / listwise | Reranking one passage at a time (a grade each) or several at once (an order) |
 | Recall@k | The share of questions whose right chunk is in the top `k` |
 
 ## Exercises
@@ -829,7 +1008,10 @@ All of them use [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or [
    chunk 2 for the "ill" question, its recall@3 becomes 6/6, and its MRR rises to 0.806. You have built a synonym filter.
 3. **Turn the knobs.** Set `K1 = 0.0`, then `3.0`, and `B = 0.0`, then `1.0`. Watch the `days` line in step 2.
 4. **Add an exact-word question.** Add `"Who fixes a broken grinder?": 3` to `QUESTIONS`. Offline, BM25 gets it right and the
-   vector row says `(not scored)`; with `--azure` you get real vector scores for it.
+   vector and reranked rows say `(not scored)`; with `--azure` you get real scores for it. Now look at the reranker's grade. In
+   our runs it was 0 in five calls out of seven and 7 in the other two: the handbook says to *report* a broken grinder to the
+   shift lead, not who fixes it, so the cutoff often drops the only useful chunk. Ask "What should I do if the grinder breaks?"
+   instead and it scores 10.
 5. **Try MMR in the app.** In `search_document`, swap `store.similarity_search(query, k=3)` for
    `store.max_marginal_relevance_search(query, k=3, fetch_k=4)`. Do the passages change on a long PDF?
 6. **Persist the index.** After `store.add_documents(chunks)`, call `store.dump("index.json")`. On the next start, use
@@ -839,6 +1021,11 @@ All of them use [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or [
    Ask "What does the Contact section say?" and watch which tool the agent picks.
 8. **Measure your own document.** Write 10 questions about a long PDF, note the page that answers each, and compute recall@3
    with `k=3` versus `k=5`.
+9. **Rerank in the app.** In `search_document`, fetch `k=10` instead of 3, grade each chunk with the lab's `RERANK_PROMPT`
+   through `MODEL.batch(...)`, and return only the 3 best. On a long PDF, does the agent cite better pages? How much slower is
+   each answer?
+10. **Move the cutoff.** Set `RERANK_MIN = 8` in the lab and run it with `--azure` a few times. Does the sneakers chunk survive
+    every run? What does that tell you about fine-grained thresholds?
 
 ## Sources
 
@@ -859,6 +1046,14 @@ All of them use [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or [
   [RRF scoring](https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking),
   [semantic ranker](https://learn.microsoft.com/en-us/azure/search/semantic-search-overview).
 - RRF: Cormack, Clarke and Büttcher, [Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf) (SIGIR 2009).
+- Reranking: Sentence-Transformers on [cross-encoders vs bi-encoders](https://www.sbert.net/examples/cross_encoder/applications/README.html)
+  and [retrieve & re-rank](https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html);
+  Nogueira and Cho, [Passage Re-ranking with BERT](https://arxiv.org/abs/1901.04085) (2019); Sun et al.,
+  [Is ChatGPT Good at Search? (RankGPT)](https://arxiv.org/abs/2304.09542) (EMNLP 2023); the model cards for
+  [`cross-encoder/ms-marco-MiniLM-L6-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) and
+  [`BAAI/bge-reranker-v2-m3`](https://huggingface.co/BAAI/bge-reranker-v2-m3);
+  [Cohere Rerank](https://docs.cohere.com/docs/rerank-overview); Azure's
+  [how semantic ranker works](https://learn.microsoft.com/en-us/azure/search/semantic-search-overview#how-semantic-ranker-works).
 - Benchmarks: Thakur et al., [BEIR](https://arxiv.org/abs/2104.08663) (2021); the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard).
 - Indexes: Malkov and Yashunin, [HNSW](https://arxiv.org/abs/1603.09320) (2016); [FAISS](https://github.com/facebookresearch/faiss);
   [DiskANN](https://github.com/microsoft/DiskANN); [pgvector](https://github.com/pgvector/pgvector).

@@ -7,10 +7,12 @@ Uses the same parse and chunk settings as doc_qa_agent/app.py on sample_doc.txt,
     3  KNOBS     what k1 (term saturation) and b (length normalisation) do to one word's score
     4  SQLITE    retrieval with no vectors at all: exact lookup, LIKE, and SQLite FTS5's built-in bm25()
     5  COMPARE   keyword (BM25) vs vector (cosine) vs hybrid (RRF) on seven questions, with recall@3 and MRR
+    6  RERANK    a second stage: a chat model reads the question and each of hybrid's top 3 chunks together
 
 Offline by default (no API key, no network). Step 5 then uses cosine scores RECORDED from a real run of
-Azure OpenAI text-embedding-3-small. Add --azure to recompute them live with the embedding deployment in
-doc_qa_agent/.env, through the same InMemoryVectorStore the app uses.
+Azure OpenAI text-embedding-3-small, and step 6 uses reranker scores RECORDED from a real run of the gpt-6-luna
+chat deployment. Add --azure to recompute both live with the embedding and chat deployments in doc_qa_agent/.env
+(the vectors go through the same InMemoryVectorStore the app uses).
 
 Usage (from anywhere):
     python doc_qa_agent/labs/retrieval_lab.py
@@ -50,6 +52,21 @@ RECORDED_COSINE = {
     "Can I wear sneakers at work?": [0.22059, 0.32903, 0.22183, 0.21134],
     "What should I do if the espresso machine breaks?": [0.24372, 0.17617, 0.44110, 0.25583],
     "Who is the CEO?": [0.16861, 0.21986, 0.15883, 0.31689],
+}
+# Step 6: a pointwise LLM reranker. The chat model sees one (question, chunk) pair per call and returns a grade.
+RERANK_PROMPT = ("Question: {q}\n\nPassage:\n{p}\n\nOn a scale of 0 to 10, how well does this passage answer the question? "
+                 "10 = it contains the answer, 0 = unrelated. Reply with only the number.")
+RERANK_MIN = 3  # chunks graded below this are dropped before they reach the answering model
+# Grade for each question and chunk 1-4 with RERANK_PROMPT on gpt-6-luna: the median of three runs. Across the runs the
+# "ill" grades were 8, 10, 7 and the "sneakers" grades 6, 8, 7; every other grade, and every resulting order, was the same.
+RECORDED_RERANK = {
+    "How many paid sick days do employees get?": [0, 10, 0, 0],
+    "I feel ill, can I stay home?": [0, 8, 0, 0],
+    "When is payday?": [0, 0, 10, 0],
+    "Who do I email about payroll?": [0, 0, 0, 10],
+    "Can I wear sneakers at work?": [0, 7, 0, 0],
+    "What should I do if the espresso machine breaks?": [0, 0, 10, 0],
+    "Who is the CEO?": [0, 0, 0, 0],
 }
 
 
@@ -105,17 +122,20 @@ def sections(text):
     return out
 
 
-def live_cosine(chunks):
-    """Embed the chunks and questions with the real deployment, using the app's InMemoryVectorStore."""
+def azure_settings():
+    """base_url and api_key from doc_qa_agent/.env, exactly as app.py reads them."""
     from dotenv import load_dotenv
-    from langchain_openai import OpenAIEmbeddings
 
     load_dotenv(APP_DIR / ".env")
-    embeddings = OpenAIEmbeddings(
-        model=os.environ["AZURE_OPENAI_EMBEDDING_DEPLOYMENT"],
-        base_url=os.environ["AZURE_OPENAI_BASE_URL"],
-        api_key=os.environ["AZURE_OPENAI_API_KEY"],
-    )
+    return {"base_url": os.environ["AZURE_OPENAI_BASE_URL"], "api_key": os.environ["AZURE_OPENAI_API_KEY"]}
+
+
+def live_cosine(chunks):
+    """Embed the chunks and questions with the real deployment, using the app's InMemoryVectorStore."""
+    from langchain_openai import OpenAIEmbeddings
+
+    settings = azure_settings()
+    embeddings = OpenAIEmbeddings(model=os.environ["AZURE_OPENAI_EMBEDDING_DEPLOYMENT"], **settings)
     ids = [f"chunk-{i}" for i in range(1, len(chunks) + 1)]
     store = InMemoryVectorStore(embeddings)
     store.add_documents(chunks, ids=ids)
@@ -124,6 +144,31 @@ def live_cosine(chunks):
         by_id = {doc.id: s for doc, s in store.similarity_search_with_score(q, k=len(chunks))}
         scores[q] = [by_id[i] for i in ids]
     return scores, len(store.store[ids[0]]["vector"])
+
+
+def live_rerank(texts, shortlists):
+    """Grade every (question, shortlisted chunk) pair with the chat deployment, configured like app.py's MODEL."""
+    from langchain_openai import ChatOpenAI
+
+    settings = azure_settings()
+    model = ChatOpenAI(model=os.environ["AZURE_OPENAI_CHAT_DEPLOYMENT"], use_responses_api=True,
+                       reasoning={"effort": "none"}, **settings)
+    pairs = [(q, c) for q, chunks in shortlists.items() for c in chunks]
+    replies = model.batch([RERANK_PROMPT.format(q=q, p=texts[c - 1]) for q, c in pairs])  # the calls run in parallel
+    grades = {q: [None] * len(texts) for q in shortlists}
+    for (q, c), reply in zip(pairs, replies):
+        number = re.search(r"\d+", reply.text)
+        grades[q][c - 1] = int(number.group()) if number else 0
+    return grades
+
+
+def verdict(ranked, scores, answer):
+    """ok if the answer is first; TIE if it shares the top score; otherwise MISS."""
+    if ranked and ranked[0] == answer:
+        return "ok"
+    if answer in ranked and len(scores) > 1 and math.isclose(scores[0], scores[ranked.index(answer)]):
+        return f"TIE with chunk {answer}"
+    return "MISS"
 
 
 def main():
@@ -200,12 +245,13 @@ def main():
     recip = {name: 0.0 for name in right}
     found = {name: 0 for name in right}
     asked = {name: 0 for name in right}
+    hybrid = {}  # question -> hybrid's ranked (chunk, RRF) pairs, the shortlist step 6 reranks
     for q, answer in QUESTIONS.items():
         kw_scores = bm25(q, texts)[0]
         kw = top(kw_scores, keep=lambda s: s > 0)
         vec_scores = cosine.get(q)  # None for a question you added without --azure
         vec = top(vec_scores) if vec_scores else []
-        fused = rrf(kw, vec)
+        fused = hybrid[q] = rrf(kw, vec)
         where = f"answer in chunk {answer}" if answer else "answer is NOT in the document"
         print(f'   "{q}"  ({where})')
         results = {
@@ -225,14 +271,11 @@ def main():
                 mark = "(not scored)"
             elif answer:
                 asked[name] += 1
-                ok = bool(ranked) and ranked[0] == answer
-                tied = (not ok and answer in ranked and len(scores) > 1
-                        and math.isclose(scores[0], scores[ranked.index(answer)]))
-                right[name] += ok
+                mark = verdict(ranked, scores, answer)
+                right[name] += mark == "ok"
                 if answer in ranked:
                     recip[name] += 1 / (ranked.index(answer) + 1)
                     found[name] += 1
-                mark = "ok" if ok else f"TIE with chunk {answer}" if tied else "MISS"
             print(f"      {name:<7} {line:<44} {mark}".rstrip())
     print(f"   top-1 right on the {max(asked.values())} answerable questions: "
           + " | ".join(f"{name} {right[name]}/{asked[name]}" for name in right))
@@ -240,6 +283,65 @@ def main():
           + " | ".join(f"{name} {found[name]}/{asked[name]}" for name in right))
     print("   MRR (mean of 1/rank of the answer, 0 if missing): "
           + " | ".join(f"{name} {recip[name] / max(asked[name], 1):.3f}" for name in right))
+
+    # 6. Rerank hybrid's shortlist: a second, slower model reads the question and each chunk together
+    shortlists = {q: [c for c, _ in fused] for q, fused in hybrid.items()}
+    if live:
+        grades, source = live_rerank(texts, shortlists), "computed live just now with your chat deployment"
+    else:
+        grades, source = RECORDED_RERANK, "recorded from gpt-6-luna; add --azure to recompute"
+    print(f"\n6  RERANK  hybrid's top {TOP} again, graded 0-10 by a chat model that reads the question with each chunk")
+    print(f"   Grades: {source}. Equal grades keep the hybrid order; grades below {RERANK_MIN} are dropped")
+    names = ("hybrid", "reranked")
+    right, found, asked = ({name: 0 for name in names} for _ in range(3))
+    recip = {name: 0.0 for name in names}
+    calls = kept_total = 0
+    left_empty = []
+    for q, answer in QUESTIONS.items():
+        shortlist = shortlists[q]
+        where = f"answer in chunk {answer}" if answer else "answer is NOT in the document"
+        print(f'   "{q}"  ({where})')
+        results = {"hybrid": (shortlist, [s for _, s in hybrid[q]], "RRF", "{:.4f}")}
+        row = grades.get(q)  # None for a question you added without --azure
+        if row:
+            reranked = sorted(shortlist, key=lambda c: -row[c - 1])
+            kept = [c for c in reranked if row[c - 1] >= RERANK_MIN]
+            results["reranked"] = (reranked, [row[c - 1] for c in reranked], "grade", "{}")
+            calls += len(shortlist)
+            kept_total += len(kept)
+            if not kept:
+                left_empty.append(f'"{q}"')
+        for name in names:
+            if name not in results:
+                print(f"      {name:<8} {'no recorded grade: run with --azure':<43} (not scored)")
+                continue
+            ranked, scores, label, fmt = results[name]
+            if ranked:
+                line = f"{' > '.join(map(str, ranked)):<11} {label:<7}" + " ".join(fmt.format(s) for s in scores)
+            else:
+                line = "nothing to rerank"
+            mark = ""
+            if answer:
+                asked[name] += 1
+                mark = verdict(ranked, scores, answer)
+                right[name] += mark == "ok"
+                if answer in ranked:
+                    recip[name] += 1 / (ranked.index(answer) + 1)
+                    found[name] += 1
+            if name == "reranked":
+                mark = f"{mark}, keeps {len(kept)} of {len(ranked)}" if mark else f"keeps {len(kept)} of {len(ranked)}"
+            print(f"      {name:<8} {line:<43} {mark}".rstrip())
+    print(f"   top-1 right on the {asked['hybrid']} answerable questions: "
+          + " | ".join(f"{name} {right[name]}/{asked[name]}" for name in names))
+    print(f"   recall@{TOP} (answer anywhere in the top {TOP}):    "
+          + " | ".join(f"{name} {found[name]}/{asked[name]}" for name in names)
+          + "   re-ordering cannot add a chunk")
+    print("   MRR (mean of 1/rank of the answer, 0 if missing): "
+          + " | ".join(f"{name} {recip[name] / max(asked[name], 1):.3f}" for name in names))
+    print(f"   chunks handed to the answering model: {calls} without the cutoff, {kept_total} with it"
+          + (f"; none at all for {', '.join(left_empty)}" if left_empty else ""))
+    print(f"   cost: {calls} reranker calls, one per (question, chunk) pair"
+          + (", made just now" if live else ", made once when the grades were recorded"))
 
 
 if __name__ == "__main__":

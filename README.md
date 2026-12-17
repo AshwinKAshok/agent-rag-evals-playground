@@ -43,7 +43,7 @@ flowchart LR
 | **Read it with diagrams** | Start at [Getting started](docs/getting-started.md), then the pages in the table below | 30 min | Nothing |
 | **See it run, without a key** | Run the [offline labs](doc_qa_agent/labs/README.md) | 10 min | Python 3.10+ |
 | **Chat with a real document** | Run the [RAG agent](docs/rag-agent.md) on the sample handbook or your own PDF | 20 min | An Azure OpenAI deployment |
-| **Understand retrieval deeply** | Read [Under the hood](docs/retrieval-deep-dive.md) and run its lab: parsing, chunking, embeddings, vector databases, BM25, hybrid search | 45 min | Python 3.10+ |
+| **Understand retrieval deeply** | Read [Under the hood](docs/retrieval-deep-dive.md) and run its lab: parsing, chunking, embeddings, vector databases, BM25, hybrid search, reranking | 45 min | Python 3.10+ |
 | **Go deep, interactively** | Open the [explainers](explainers/README.md), including 64 interview questions | 1 h+ | A browser |
 
 ### Quick start (no API key needed)
@@ -178,18 +178,19 @@ flowchart LR
 ```
 
 There is more than one way to search. The [retrieval lab](doc_qa_agent/labs/retrieval_lab.py) (no key needed) asks the sample
-handbook six questions three ways:
+handbook six questions three ways, then **reranks** the hybrid results:
 
 | Search | Finds | Right chunk first |
 | --- | --- | --- |
 | Keyword, ranked with **BM25** | The same words | 3 of 6. "I feel **ill**…" finds nothing, because the handbook says "sick" |
 | **Vector** (embeddings) | The same meaning | 6 of 6 |
 | **Hybrid** (both, fused with RRF) | Both | 5 of 6, plus one exact tie |
+| Hybrid, then a **reranker** that reads the question with each of the top 3 chunks | The best of the shortlist | 6 of 6. It breaks the tie, and grades every chunk 0 for "Who is the CEO?" |
 
 That is 4 tiny chunks and paraphrased questions; for exact codes, names and IDs, BM25 is the stronger tool. And retrieval does not
 have to mean a vector database: a SQL lookup, a keyword index or an API call is retrieval too. Embeddings, vector databases and
-HNSW, BM25 step by step, "semantic" vs hybrid search, rerankers and the strategies used in industry are all in
-[docs/retrieval-deep-dive.md](docs/retrieval-deep-dive.md).
+HNSW, BM25 step by step, "semantic" vs hybrid search, [how rerankers work](docs/retrieval-deep-dive.md#12-reranking-a-second-closer-look)
+and the strategies used in industry are all in [docs/retrieval-deep-dive.md](docs/retrieval-deep-dive.md).
 
 ## 3 · Memory: why the agent forgets
 
@@ -287,7 +288,7 @@ agent-rag-evals-playground/
 │   ├── getting-started.md         setup, the four ways in, troubleshooting
 │   ├── langchain-vs-langgraph.md  choosing the tool
 │   ├── rag-agent.md               how the agent works
-│   ├── retrieval-deep-dive.md     parsing, chunking, embeddings, vector DBs, BM25, hybrid search
+│   ├── retrieval-deep-dive.md     parsing, chunking, embeddings, vector DBs, BM25, hybrid search, reranking
 │   ├── memory-and-persistence.md  checkpointers and thread ids
 │   ├── grounding.md               grounded vs correct, claim checks
 │   ├── agent-evals.md             the eval design
@@ -320,6 +321,7 @@ agent-rag-evals-playground/
 | Retrieval as a tool is flexible, but a prompt is not a guarantee | [RAG agent](docs/rag-agent.md), [Grounding](docs/grounding.md) |
 | Vectors match meaning, BM25 matches exact words. Hybrid search gets both | [Under the hood](docs/retrieval-deep-dive.md), `labs/retrieval_lab.py` |
 | A similarity score is relative: a wrong match can outscore a right one | [Under the hood](docs/retrieval-deep-dive.md#real-scores-on-the-handbook) |
+| Retrieve wide and cheap, then rerank narrow and careful. A reranker re-orders; it cannot find what search missed | [Reranking](docs/retrieval-deep-dive.md#12-reranking-a-second-closer-look), lab step 6 |
 | `InMemorySaver` forgets on restart. Use a database in production | [Memory](docs/memory-and-persistence.md) |
 | A correct answer can be ungrounded | `labs/grounding_check.py` |
 | An average hides regressions. Report by category | [Agent evals](docs/agent-evals.md) |

@@ -3,7 +3,7 @@
 Five small scripts that make the ideas in the study guides **visible in your terminal**.
 They use scripted fake models or plain Python, so they need **no API key, no Azure resource and no network**. They prove
 the wiring works. They do not measure how good a real model is. (`retrieval_lab.py` has an optional `--azure` flag that uses
-your own embedding deployment; without it, it is offline like the others.)
+your own embedding and chat deployments; without it, it is offline like the others.)
 
 | Lab | Idea it shows | Study guide section |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ your own embedding deployment; without it, it is offline like the others.)
 | [`langgraph_agents.py`](langgraph_agents.py) | The agent loop drawn as a graph, a support desk, a graph used as a tool (H-J) | [LangChain vs LangGraph](../../docs/langchain-vs-langgraph.md) |
 | [`persist_demo.py`](persist_demo.py) | Why `InMemorySaver` forgets on restart and `SqliteSaver` does not | [Memory](../../docs/memory-and-persistence.md) |
 | [`grounding_check.py`](grounding_check.py) | How a grounding check separates a faithful agent from a bluffer | [Grounding](../../docs/grounding.md) |
-| [`retrieval_lab.py`](retrieval_lab.py) | Chunking, BM25 from scratch, retrieval in plain SQLite, and keyword vs vector vs hybrid search (steps 1-5) | [Under the hood: retrieval](../../docs/retrieval-deep-dive.md) |
+| [`retrieval_lab.py`](retrieval_lab.py) | Chunking, BM25 from scratch, retrieval in plain SQLite, keyword vs vector vs hybrid search, and reranking (steps 1-6) | [Under the hood: retrieval](../../docs/retrieval-deep-dive.md) |
 
 ## Run them
 
@@ -132,7 +132,8 @@ never searched, so nothing in the answer is backed by retrieved text. A correct 
 
 ### `retrieval_lab.py`
 
-It follows `sample_doc.txt` through the same parse and chunk settings as `app.py`, then compares three ways of searching it:
+It follows `sample_doc.txt` through the same parse and chunk settings as `app.py`, compares three ways of searching it, then
+reranks the best of them:
 
 ```text
 1  INGEST  sample_doc.txt: 1285 characters -> 1 Document -> 4 chunks
@@ -208,6 +209,35 @@ It follows `sample_doc.txt` through the same parse and chunk settings as `app.py
    top-1 right on the 6 answerable questions: BM25 3/6 | vector 6/6 | hybrid 5/6
    recall@3 (answer anywhere in the top 3):    BM25 5/6 | vector 6/6 | hybrid 6/6
    MRR (mean of 1/rank of the answer, 0 if missing): BM25 0.639 | vector 1.000 | hybrid 0.917
+
+6  RERANK  hybrid's top 3 again, graded 0-10 by a chat model that reads the question with each chunk
+   Grades: recorded from gpt-6-luna; add --azure to recompute. Equal grades keep the hybrid order; grades below 3 are dropped
+   "How many paid sick days do employees get?"  (answer in chunk 2)
+      hybrid   2 > 3 > 1   RRF    0.0328 0.0323 0.0159     ok
+      reranked 2 > 3 > 1   grade  10 0 0                   ok, keeps 1 of 3
+   "I feel ill, can I stay home?"  (answer in chunk 2)
+      hybrid   2 > 3 > 1   RRF    0.0164 0.0161 0.0159     ok
+      reranked 2 > 3 > 1   grade  8 0 0                    ok, keeps 1 of 3
+   "When is payday?"  (answer in chunk 3)
+      hybrid   2 > 3 > 1   RRF    0.0323 0.0323 0.0161     TIE with chunk 3
+      reranked 3 > 2 > 1   grade  10 0 0                   ok, keeps 1 of 3
+   "Who do I email about payroll?"  (answer in chunk 4)
+      hybrid   4 > 3 > 1   RRF    0.0328 0.0323 0.0159     ok
+      reranked 4 > 3 > 1   grade  10 0 0                   ok, keeps 1 of 3
+   "Can I wear sneakers at work?"  (answer in chunk 2)
+      hybrid   2 > 1 > 3   RRF    0.0325 0.0323 0.0161     ok
+      reranked 2 > 1 > 3   grade  7 0 0                    ok, keeps 1 of 3
+   "What should I do if the espresso machine breaks?"  (answer in chunk 3)
+      hybrid   3 > 4 > 2   RRF    0.0328 0.0320 0.0161     ok
+      reranked 3 > 4 > 2   grade  10 0 0                   ok, keeps 1 of 3
+   "Who is the CEO?"  (answer is NOT in the document)
+      hybrid   4 > 2 > 3   RRF    0.0323 0.0323 0.0164
+      reranked 4 > 2 > 3   grade  0 0 0                    keeps 0 of 3
+   top-1 right on the 6 answerable questions: hybrid 5/6 | reranked 6/6
+   recall@3 (answer anywhere in the top 3):    hybrid 6/6 | reranked 6/6   re-ordering cannot add a chunk
+   MRR (mean of 1/rank of the answer, 0 if missing): hybrid 0.917 | reranked 1.000
+   chunks handed to the answering model: 21 without the cutoff, 6 with it; none at all for "Who is the CEO?"
+   cost: 21 reranker calls, one per (question, chunk) pair, made once when the grades were recorded
 ```
 
 | Step | What just happened |
@@ -217,12 +247,16 @@ It follows `sample_doc.txt` through the same parse and chunk settings as `app.py
 | 3 | `k1` controls how fast repeats stop helping. `b` controls how much long chunks are discounted. |
 | 4 | Retrieval with no vectors: an exact SQL lookup, a `LIKE` pattern, and SQLite's built-in BM25. Our formula reproduces SQLite's scores exactly. |
 | 5 | BM25 misses when the question uses different words ("ill", "payday", "sneakers"). Vector search finds the meaning. Hybrid fusion (RRF) fixes two of the three misses and ties on the third. Every method still returns chunks for the CEO question, whose answer is not in the file. |
+| 6 | A **reranker** takes hybrid's top 3 and grades each chunk *together with the question*. It breaks the payday tie (hybrid 5/6 → 6/6, MRR 0.917 → 1.000), but recall@3 stays 6/6, because re-ordering cannot bring in a chunk the search missed. Its grades also mean something on their own: every CEO chunk gets 0, so a cutoff of 3 sends the answering model 6 chunks instead of 21, and none for the CEO question. |
 
-Step 5's vector scores were recorded from a real run of `text-embedding-3-small`, so the offline output is identical on every
-machine. `python doc_qa_agent/labs/retrieval_lab.py --azure` recomputes them live with the embedding deployment in
-`doc_qa_agent/.env`, through the same `InMemoryVectorStore` the app uses. The only line that changes is the step 5 header
-("computed live just now, 1536 numbers per vector"). The whole walk-through is in
-[Under the hood: retrieval](../../docs/retrieval-deep-dive.md).
+Step 5's vector scores and step 6's grades were recorded from real runs of `text-embedding-3-small` and the `gpt-6-luna` chat
+deployment, so the offline output is identical on every machine. `python doc_qa_agent/labs/retrieval_lab.py --azure`
+recomputes both live with the deployments in `doc_qa_agent/.env`: the vectors go through the same `InMemoryVectorStore` the app
+uses, and the 21 grading calls run in parallel (the whole run took about 16 seconds). The step 5 and step 6 headers and the
+cost line change. The grades for "ill" and "sneakers" can too: a chat model is not perfectly repeatable, and we saw 7 to 10 and
+6 to 10 for them across runs, but every order stayed the same. The whole walk-through is in
+[Under the hood: retrieval](../../docs/retrieval-deep-dive.md), and reranking has
+[its own section](../../docs/retrieval-deep-dive.md#12-reranking-a-second-closer-look).
 
 ## Files these labs touch
 
