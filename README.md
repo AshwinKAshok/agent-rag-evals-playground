@@ -322,6 +322,7 @@ agent-rag-evals-playground/
 | Vectors match meaning, BM25 matches exact words. Hybrid search gets both | [Under the hood](docs/retrieval-deep-dive.md), `labs/retrieval_lab.py` |
 | A similarity score is relative: a wrong match can outscore a right one | [Under the hood](docs/retrieval-deep-dive.md#real-scores-on-the-handbook) |
 | Retrieve wide and cheap, then rerank narrow and careful. A reranker re-orders; it cannot find what search missed | [Reranking](docs/retrieval-deep-dive.md#12-reranking-a-second-closer-look), lab step 6 |
+| Every retrieval upgrade has a price. Measure first, then pay only for the fix your numbers point to | [Five upgrades and their price](docs/retrieval-deep-dive.md#five-popular-upgrades-and-the-price-of-each) |
 | `InMemorySaver` forgets on restart. Use a database in production | [Memory](docs/memory-and-persistence.md) |
 | A correct answer can be ungrounded | `labs/grounding_check.py` |
 | An average hides regressions. Report by category | [Agent evals](docs/agent-evals.md) |

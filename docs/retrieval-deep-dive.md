@@ -200,6 +200,29 @@ a question about sick days both land on it.
 | Prompt cost | Low | High |
 | Count | More vectors to store | Fewer |
 
+### How big should a chunk be? What the evidence says
+
+- **It depends on how long the answers are.** Bhat et al. (2025) compared fixed chunk sizes from 64 to 1,024 tokens on six
+  question-answering datasets. On SQuAD, whose answers average 3.9 tokens, 64-token chunks scored best (the right chunk came
+  first for 64.1% of questions), and recall fell by 10 to 15% at 512 tokens. On TechQA, whose answers average 46.9 tokens, the
+  same measure rose from 4.8% at 64 tokens to 71.5% at 1,024. The best size also depended on the embedding model.
+- **This repo is already at the small end.** `app.py`'s 500-character chunks are 24 to 109 tokens, which suits a handbook of
+  short facts.
+- **"Split where the meaning breaks" is a separate claim.** Semantic chunking embeds every sentence to find topic shifts. Qu et
+  al. (2024) found that its extra computation was "not justified by consistent performance gains" over fixed-size chunks.
+  Headings and paragraphs are the cheap way to cut where the meaning breaks.
+- **Shrinking a character splitter is not the same thing.** Halving `app.py`'s setting to 250/50 gives 9 chunks, and two of
+  them are broken (chunk 4 shortened here):
+
+```text
+chunk 3:  2 tokens | 'Time off'
+chunk 4: 56 tokens | 'Full-time employees earn 1.5 vacation days ... Employees receive 6 paid sick days per year, and a doctor's note'
+chunk 5: 22 tokens | '6 paid sick days per year, and a doctor's note is required after 3 days in a row.'
+```
+
+The heading is cut off from its section, and the sick-day rule is cut mid-sentence (the 50-character overlap repeats the start
+of that sentence). A structure-aware splitter that keeps each heading with its paragraph avoids both.
+
 > **Measure, do not guess.** Run the same questions at two sizes (for example `500/100` and `1000/200`) and count how often the
 > right passage comes back. [Section 14](#14-measuring-retrieval) shows how.
 
@@ -514,8 +537,10 @@ supports vector weights).
 > handbook. It shows *why* vectors help with paraphrases. It does **not** show that vectors beat BM25 in general. On the BEIR
 > benchmark (18 datasets), BM25 was a robust baseline that dense retrievers often failed to beat outside their training domain
 > (Thakur et al., 2021). BM25 wins on exact tokens: product and error codes, names, acronyms, legal citations, and new jargon an
-> embedding model never saw. In Anthropic's contextual-retrieval experiments, contextual embeddings alone cut the top-20
-> retrieval failure rate by 35%; adding contextual BM25 made it 49%, and adding a reranker 67%.
+> embedding model never saw. In Anthropic's contextual-retrieval experiments, starting from embeddings alone (5.7% of right
+> chunks missing from the top 20), **plain** hybrid search cut failures by only about 12% (to 5.0%), and plain hybrid plus a
+> reranker by about 39% (3.5%). The big wins came from *contextual* retrieval: 35% with contextual embeddings, 49% adding
+> contextual BM25, and 67% adding a reranker (1.9%). Details in [section 13](#five-popular-upgrades-and-the-price-of-each).
 
 ### Which is better, and when to use which
 
@@ -929,7 +954,7 @@ S(q, d) \;=\; \sum_{i \,\in\, \text{query tokens}} \; \max_{j \,\in\, \text{pass
 | HyDE | The question looks nothing like the answer | An LLM writes a *hypothetical* answer; embed that instead of the question | No |
 | Metadata filters and security trimming | Wrong version, wrong department, leaked documents | Filter by date, product or permission before or during the search | No |
 | Parent-document ("small-to-big") | Small chunks lose context | Search small chunks, return their parent section | No |
-| Contextual retrieval | Chunks that make no sense alone | Prepend LLM-written context to each chunk before embedding and BM25. Anthropic measured 49% fewer failed retrievals, 67% with reranking | No |
+| Contextual retrieval | Chunks that make no sense alone | Prepend LLM-written context to each chunk before embedding and BM25. Anthropic measured 49% fewer failed retrievals than embeddings alone, 67% with reranking | No |
 | MMR (maximal marginal relevance) | The top results say the same thing | Pick results that match the query but differ from each other | No, but `store.max_marginal_relevance_search(query, k=3, fetch_k=20)` works on the same store |
 | GraphRAG | "Global" questions such as "what are the main themes?" | An LLM builds an entity graph and community summaries; answer from the summaries | No |
 | Agentic retrieval | The first search fails | Let the agent grade the results and search again | Partly: the agent *can* search again. The LangGraph "hybrid RAG" flow in [The RAG agent](rag-agent.md#three-styles-of-rag) is a future step |
@@ -953,6 +978,59 @@ flowchart LR
     classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
     classDef teal fill:#0f3238,stroke:#39c5cf,color:#e6edf3,stroke-width:2px
 ```
+
+### Five popular upgrades, and the price of each
+
+A widely shared summary of "advanced RAG" names five upgrades: smart chunking, hybrid search, reranking, query rewriting and
+GraphRAG. It makes a good point: each one buys better retrieval with more moving parts, so the real decision is which price you
+are willing to pay. Here is where each one plugs in, and when you pay for it:
+
+```mermaid
+flowchart LR
+    subgraph IDX["Paid once, when documents are indexed"]
+        direction TB
+        c1["Smart chunking<br/>price: parsing and tuning"]:::orange
+        c2["Contextual retrieval<br/>price: 1 LLM call per chunk"]:::purple
+        c3["GraphRAG<br/>price: an LLM reads<br/>the whole corpus"]:::purple
+    end
+    subgraph QRY["Paid on every question"]
+        direction TB
+        q1["Query rewriting<br/>price: 1 LLM call, and drift"]:::purple --> q2["Hybrid search<br/>price: a second index,<br/>and fusion"]:::orange --> q3["Reranking<br/>price: 1 model call<br/>per candidate"]:::purple
+    end
+    IDX --> QRY
+    classDef orange fill:#3a2412,stroke:#f0883e,color:#e6edf3,stroke-width:2px
+    classDef purple fill:#2a1f45,stroke:#bc8cff,color:#e6edf3,stroke-width:2px
+```
+
+| Upgrade | What it buys | The price | What the evidence says | In this repo |
+| --- | --- | --- | --- | --- |
+| **Smart chunking** | Chunks that can answer a question on their own | Parsing work and tuning per document type. Semantic splitting also costs embeddings at index time | The right size depends on the answers: 64 to 128 tokens for short facts, 512 to 1,024 for long ones (Bhat et al., 2025). Meaning-based splitting showed no consistent gain over fixed sizes (Qu et al., 2024) | Recursive splitter, 24 to 109 tokens per chunk ([section 3](#how-big-should-a-chunk-be-what-the-evidence-says)) |
+| **Hybrid search** | Exact words *and* meaning | A second index to build and keep in sync, and a fusion step | Plain BM25 + embeddings: about 12% fewer failed retrievals than embeddings alone (5.7% → 5.0%, Anthropic) | Lab step 5 |
+| **Reranking** | The best few chunks first, weak ones dropped | One model call per candidate, on every question | About 30% fewer failures on top of plain hybrid (5.0% → 3.5%), about 34% on top of contextual hybrid (2.9% → 1.9%) | Lab step 6 |
+| **Query rewriting** | A searchable query from a chatty or follow-up question | One more LLM call, and *drift*: the rewrite can change what was asked. Log the question and the rewrite side by side | Rewrite-Retrieve-Read (Ma et al., 2023) reported consistent gains on open-domain and multiple-choice QA | **Yes.** The agent writes its own search text, printed as `(searching for: …)` under your question |
+| **GraphRAG** | Answers about the whole corpus, such as "what are the main themes?" | An LLM reads every chunk to extract entities and write summaries. Microsoft's README warns that indexing "can be an expensive operation" and says to "start small" | Edge et al. (2024) | No. A one-page handbook has no whole-corpus question worth that bill |
+
+Three corrections to the popular version, all from Anthropic's own charts:
+
+1. **The 49% is not hybrid search.** It is *contextual retrieval*: contextual embeddings plus contextual BM25, measured against
+   embeddings alone. Plain hybrid search gave about 12%. Most of the gain came from an LLM writing 50 to 100 tokens of context
+   for each chunk before indexing, a one-time cost Anthropic put at \$1.02 per million document tokens with prompt caching. It
+   is a sixth upgrade, and the list leaves it out.
+2. **The 67% is reranking on top of contextual retrieval.** Reranking plain hybrid gave about 39%. All of these are averages
+   across Anthropic's test domains with one embedding model (Gemini Text 004), counting how often the right chunk was missing
+   from the top 20.
+3. **A reranker adds recall only when it reranks a wider list.** Anthropic fetched 150 chunks and reranked them down to 20, so
+   chunks from places 21 to 150 could move up. Lab step 6 reranks 3 and keeps 3, so its recall@3 cannot change.
+
+**Which of the five is missing here?** In `app.py`, query rewriting is in place (the model writes the search text) and chunking
+is the simple recursive kind. Hybrid search and reranking exist only in the lab. GraphRAG and contextual retrieval are absent. A
+sensible order for a real app, paying only for what your measurements show:
+
+1. **Measure** recall@k and MRR on your own questions ([section 14](#14-measuring-retrieval)).
+2. **Low recall:** add hybrid search if users type exact codes and names; try contextual retrieval or structure-aware chunking
+   if chunks make no sense on their own.
+3. **High recall, low MRR:** add a reranker over a wider shortlist.
+4. **Questions about the whole corpus:** consider GraphRAG, and only then.
 
 ## 14. Measuring retrieval
 
@@ -1061,6 +1139,11 @@ All of them use [`retrieval_lab.py`](../doc_qa_agent/labs/retrieval_lab.py) or [
   [ColBERT](https://arxiv.org/abs/2004.12832) (2020); Formal et al., [SPLADE v2](https://arxiv.org/abs/2107.05720) (2021);
   Gao et al., [HyDE](https://arxiv.org/abs/2212.10496) (2022); Edge et al., [GraphRAG](https://arxiv.org/abs/2404.16130) (2024);
   Carbonell and Goldstein, [MMR](https://www.cs.cmu.edu/~jgc/publication/The_Use_MMR_Diversity_Based_LTMIR_1998.pdf) (1998);
-  Anthropic, [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) (2024).
+  Anthropic, [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) (2024): the plain-hybrid and
+  reranked-plain-hybrid figures (5.0% and 3.5%) are read from the bar charts in that post; the percentages are computed from them.
+- Chunking and the five upgrades: Bhat et al., [Rethinking Chunk Size For Long-Document Retrieval](https://arxiv.org/abs/2505.21700)
+  (2025); Qu et al., [Is Semantic Chunking Worth the Computational Cost?](https://arxiv.org/abs/2410.13070) (2024); Ma et al.,
+  [Query Rewriting for Retrieval-Augmented Large Language Models](https://arxiv.org/abs/2305.14283) (EMNLP 2023); the
+  [Microsoft GraphRAG README](https://github.com/microsoft/graphrag) (indexing cost warning).
 - Parsing: [Azure AI Document Intelligence](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/overview),
   [MarkItDown](https://github.com/microsoft/markitdown).
